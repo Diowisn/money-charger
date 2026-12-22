@@ -43,7 +43,33 @@ export interface HitunganPinjaman {
   totalTagihan: number;
   bungaTahunan: number;
   cicilanPerBulan: number;
+  jumlahCicilan: number;
   jatuhTempo: string;
+}
+
+export interface CicilanPinjaman {
+  ke: number;
+  jatuhTempo: string;
+  nominal: number;
+}
+
+export interface InputSimulasiRincian {
+  pokok: number;
+  tenorBulan: number;
+  biayaPencairan: number;
+  biayaCicilan: number;
+  biayaCicilanSatuan: "perBulan" | "total";
+  biayaProteksi: number;
+  tanggal: string;
+}
+
+export interface HasilSimulasiRincian {
+  totalTagihan: number;
+  totalBiayaCicilan: number;
+  totalBiaya: number;
+  danaDiterima: number;
+  totalBayar: number;
+  cicilan: CicilanPinjaman[];
 }
 
 /**
@@ -67,6 +93,57 @@ export function hitungPinjaman(input: InputHitungPinjaman): HitunganPinjaman {
     totalTagihan,
     bungaTahunan: bungaPersen * PERIODE_PER_TAHUN[input.bungaPeriode],
     cicilanPerBulan: Math.round(totalTagihan / bulan),
+    jumlahCicilan: bulan,
     jatuhTempo: input.tenorSatuan === "bulan" ? addMonths(input.tanggal, tenor) : addDays(input.tanggal, tenor),
+  };
+}
+
+/** Jadwal cicilan estimasi: bulanan untuk tenor bulan, proporsional untuk tenor hari. */
+export function buatJadwalCicilan(
+  input: InputHitungPinjaman,
+  hasil: HitunganPinjaman = hitungPinjaman(input),
+): CicilanPinjaman[] {
+  const n = hasil.jumlahCicilan;
+  const dasar = Math.floor(hasil.totalTagihan / n);
+  const sisa = hasil.totalTagihan - dasar * n;
+  return Array.from({ length: n }, (_, i) => ({
+    ke: i + 1,
+    jatuhTempo:
+      input.tenorSatuan === "bulan"
+        ? addMonths(input.tanggal, i + 1)
+        : addDays(input.tanggal, Math.round((hasil.tenorHari * (i + 1)) / n)),
+    nominal: i === n - 1 ? dasar + sisa : dasar,
+  }));
+}
+
+/** Simulasi rincian pinjaman model biaya tetap bulanan, sesuai layar rincian aplikasi. */
+export function simulasiRincianPinjaman(input: InputSimulasiRincian): HasilSimulasiRincian {
+  const tenorBulan = Math.trunc(input.tenorBulan);
+  if (!Number.isSafeInteger(input.pokok) || input.pokok <= 0) throw new Error("Pokok pinjaman tidak valid.");
+  if (!Number.isInteger(tenorBulan) || tenorBulan < 1 || tenorBulan > 120) throw new Error("Durasi pinjaman tidak valid.");
+  for (const biaya of [input.biayaPencairan, input.biayaCicilan, input.biayaProteksi]) {
+    if (!Number.isSafeInteger(biaya) || biaya < 0) throw new Error("Biaya pinjaman tidak valid.");
+  }
+  const totalBiayaCicilan = input.biayaCicilanSatuan === "perBulan" ? input.biayaCicilan * tenorBulan : input.biayaCicilan;
+  if (!Number.isSafeInteger(totalBiayaCicilan)) throw new Error("Total simulasi di luar batas aman.");
+  const totalTagihan = input.pokok + totalBiayaCicilan + input.biayaProteksi;
+  const danaDiterima = input.pokok - input.biayaPencairan;
+  if (![totalBiayaCicilan, totalTagihan, danaDiterima].every(Number.isSafeInteger) || danaDiterima < 0) {
+    throw new Error("Total simulasi di luar batas aman.");
+  }
+  const dasar = Math.floor(totalTagihan / tenorBulan);
+  const sisa = totalTagihan - dasar * tenorBulan;
+  const cicilan = Array.from({ length: tenorBulan }, (_, i) => ({
+    ke: i + 1,
+    jatuhTempo: addMonths(input.tanggal, i + 1),
+    nominal: dasar + (i < sisa ? 1 : 0),
+  }));
+  return {
+    totalTagihan,
+    totalBiayaCicilan,
+    totalBiaya: totalBiayaCicilan + input.biayaPencairan + input.biayaProteksi,
+    danaDiterima,
+    totalBayar: totalTagihan,
+    cicilan,
   };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { bangunDashboard } from "../src/lib/dashboard";
 import { susunKonteksInsight } from "../src/lib/insight";
-import { addMonths, hitungPinjaman } from "../src/lib/loans";
+import { addMonths, buatJadwalCicilan, hitungPinjaman, simulasiRincianPinjaman } from "../src/lib/loans";
 import { MemRepo } from "../src/lib/mem-repo";
 import { postLoan } from "../src/modules/finance/controller";
 import {
@@ -16,6 +16,54 @@ import {
 const HARI = "2026-01-15";
 
 describe("perhitungan pinjol", () => {
+  it("mensimulasikan format rincian screenshot: pokok, biaya pencairan, biaya cicilan, dan proteksi", () => {
+    const h = simulasiRincianPinjaman({
+      pokok: 500_000,
+      tenorBulan: 3,
+      biayaPencairan: 0,
+      biayaCicilan: 27_000,
+      biayaCicilanSatuan: "total",
+      biayaProteksi: 4_500,
+      tanggal: "2026-12-21",
+    });
+    expect(h).toMatchObject({
+      totalTagihan: 531_500,
+      totalBiayaCicilan: 27_000,
+      totalBiaya: 31_500,
+      danaDiterima: 500_000,
+      totalBayar: 531_500,
+    });
+    expect(h.cicilan.map((c) => c.nominal)).toEqual([177_167, 177_167, 177_166]);
+    expect(h.cicilan.map((c) => c.jatuhTempo)).toEqual(["2027-01-21", "2027-02-21", "2027-03-21"]);
+  });
+
+  it("jadwal bunga flat membagi tagihan habis dengan cicilan bulanan", () => {
+    const input = {
+      pokok: 500_000,
+      bungaPersen: 2,
+      bungaPeriode: "bulan" as const,
+      tenor: 3,
+      tenorSatuan: "bulan" as const,
+      tanggal: "2026-12-21",
+    };
+    const hasil = hitungPinjaman(input);
+    const jadwal = buatJadwalCicilan(input, hasil);
+    expect(jadwal.map((c) => c.nominal).reduce((a, b) => a + b, 0)).toBe(hasil.totalTagihan);
+    expect(jadwal).toHaveLength(3);
+  });
+
+  it("menolak simulasi biaya melebihi nominal aman", () => {
+    expect(() => simulasiRincianPinjaman({
+      pokok: Number.MAX_SAFE_INTEGER,
+      tenorBulan: 3,
+      biayaPencairan: 0,
+      biayaCicilan: 100,
+      biayaCicilanSatuan: "perBulan",
+      biayaProteksi: 0,
+      tanggal: HARI,
+    })).toThrow("Total simulasi di luar batas aman.");
+  });
+
   it("menghitung bunga harian dan jatuh tempo hari", () => {
     const h = hitungPinjaman({
       pokok: 1_000_000,

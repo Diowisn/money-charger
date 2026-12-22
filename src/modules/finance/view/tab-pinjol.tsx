@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Tombol } from "@/components/tombol";
 import type { DashboardData, PinjolView } from "@/lib/dashboard";
-import { hitungPinjaman } from "@/lib/loans";
+import { hitungPinjaman, simulasiRincianPinjaman } from "@/lib/loans";
 import { rp } from "./format";
 import { InputRupiah } from "./input-rupiah";
 import type { Kirim, MintaKonfirmasi } from "./tipe";
@@ -49,6 +49,13 @@ export function Pinjol({
   const [tanggal, setTanggal] = useState(data.hariIni);
   const [catatan, setCatatan] = useState("");
   const [bayarInput, setBayarInput] = useState<Record<number, string>>({});
+  const [simPokok, setSimPokok] = useState("500000");
+  const [simTenor, setSimTenor] = useState("3");
+  const [simBiayaPencairan, setSimBiayaPencairan] = useState("0");
+  const [simBiayaCicilan, setSimBiayaCicilan] = useState("27000");
+  const [simSatuanBiayaCicilan, setSimSatuanBiayaCicilan] = useState<"total" | "perBulan">("total");
+  const [simBiayaProteksi, setSimBiayaProteksi] = useState("4500");
+  const [simTanggal, setSimTanggal] = useState(data.hariIni);
 
   const angkaPokok = Number(pokok || 0);
   const angkaBunga = Number(bungaPersen || 0);
@@ -78,6 +85,26 @@ export function Pinjol({
       })
     : null;
   const preview = hasilHitung && Number.isSafeInteger(hasilHitung.totalTagihan) ? hasilHitung : null;
+  const angkaSimulasi = {
+    pokok: Number(simPokok),
+    tenorBulan: Number(simTenor),
+    biayaPencairan: Number(simBiayaPencairan),
+    biayaCicilan: Number(simBiayaCicilan),
+    biayaCicilanSatuan: simSatuanBiayaCicilan,
+    biayaProteksi: Number(simBiayaProteksi),
+    tanggal: simTanggal,
+  };
+  const bisaSimulasi =
+    /^\\d{4}-\\d{2}-\\d{2}$/.test(simTanggal) &&
+    Number.isSafeInteger(angkaSimulasi.pokok) &&
+    angkaSimulasi.pokok > 0 &&
+    Number.isInteger(angkaSimulasi.tenorBulan) &&
+    angkaSimulasi.tenorBulan >= 1 &&
+    angkaSimulasi.tenorBulan <= 120 &&
+    [angkaSimulasi.biayaPencairan, angkaSimulasi.biayaCicilan, angkaSimulasi.biayaProteksi].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    );
+  const hasilSimulasi = bisaSimulasi ? simulasiRincianPinjaman(angkaSimulasi) : null;
 
   async function tambah() {
     if (!preview) return;
@@ -186,6 +213,98 @@ export function Pinjol({
         {!data.prioritasUtang.length ? (
           <p className="muted kecil">Belum ada utang aktif. Tambahkan pinjol di bawah atau catat utang lain di tab Piutang &amp; utang.</p>
         ) : null}
+      </section>
+
+      <section className="kartu cn-span">
+        <div className="baris-antara">
+          <h2>Simulasi rincian pinjaman</h2>
+          <span className="badge">Model biaya per cicilan</span>
+        </div>
+        <p className="muted kecil">
+          Meniru rincian pada gambar: biaya pencairan dipotong dari dana diterima, biaya cicilan dibayar setiap bulan,
+          dan proteksi ditambahkan ke tagihan. Simulasi ini tidak menyimpan pinjaman.
+        </p>
+        <div className="form form-baris">
+          <label>
+            Total pinjaman (Rp)
+            <InputRupiah value={simPokok} onChange={setSimPokok} />
+          </label>
+          <label>
+            Durasi (bulan)
+            <input type="number" min={1} max={120} step={1} value={simTenor} onChange={(e) => setSimTenor(e.target.value)} />
+          </label>
+          <label>
+            Tanggal pengajuan
+            <input type="date" value={simTanggal} onChange={(e) => setSimTanggal(e.target.value)} />
+          </label>
+          <label>
+            Biaya pencairan (dipotong)
+            <InputRupiah value={simBiayaPencairan} onChange={setSimBiayaPencairan} />
+          </label>
+          <label>
+            Satuan biaya cicilan
+            <select
+              value={simSatuanBiayaCicilan}
+              onChange={(e) => setSimSatuanBiayaCicilan(e.target.value as "total" | "perBulan")}
+            >
+              <option value="total">Total seluruh tenor</option>
+              <option value="perBulan">Per bulan</option>
+            </select>
+          </label>
+          <label>
+            Biaya cicilan {simSatuanBiayaCicilan === "perBulan" ? "per bulan" : "total"}
+            <InputRupiah value={simBiayaCicilan} onChange={setSimBiayaCicilan} />
+          </label>
+          <label>
+            Biaya proteksi pinjaman
+            <InputRupiah value={simBiayaProteksi} onChange={setSimBiayaProteksi} />
+          </label>
+        </div>
+        {hasilSimulasi ? (
+          <>
+            <div className="stat-row" style={{ marginTop: 14 }}>
+              <article className="stat-kartu">
+                <p className="stat-label">Dana diterima</p>
+                <p className="angka">{rp(hasilSimulasi.danaDiterima)}</p>
+                <p className="muted kecil">Pinjaman dikurangi biaya pencairan</p>
+              </article>
+              <article className="stat-kartu">
+                <p className="stat-label">Total dibayar</p>
+                <p className="angka">{rp(hasilSimulasi.totalBayar)}</p>
+                <p className="muted kecil">Pokok + biaya cicilan + proteksi</p>
+              </article>
+              <article className="stat-kartu">
+                <p className="stat-label">Total biaya</p>
+                <p className="angka">{rp(hasilSimulasi.totalBiaya)}</p>
+                <p className="muted kecil">Termasuk potongan pencairan</p>
+              </article>
+            </div>
+            <ul className="cn-daftar-pil">
+              <li>
+                Biaya pencairan <b>{rp(angkaSimulasi.biayaPencairan)}</b> · biaya cicilan{" "}
+                {simSatuanBiayaCicilan === "perBulan" ? `${rp(angkaSimulasi.biayaCicilan)} × ${angkaSimulasi.tenorBulan} = ` : "total "}
+                <b>{rp(hasilSimulasi.totalBiayaCicilan)}</b> · proteksi <b>{rp(angkaSimulasi.biayaProteksi)}</b>
+              </li>
+            </ul>
+            <div className="baris-antara" style={{ marginTop: 14 }}>
+              <h3>Rincian pembayaran bulanan</h3>
+              <span className="badge">{hasilSimulasi.cicilan.length} cicilan</span>
+            </div>
+            <ul className="cn-legend">
+              {[...hasilSimulasi.cicilan].reverse().map((c) => (
+                <li key={c.ke}>
+                  <span>
+                    <b>{c.ke}/{hasilSimulasi.cicilan.length}, {rp(c.nominal)}</b>
+                    <small className="muted kecil">Jatuh tempo: {c.jatuhTempo}</small>
+                  </span>
+                  <b className="muted">Sisa tagihan</b>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="muted kecil">Isi nominal dan durasi yang valid untuk melihat simulasi.</p>
+        )}
       </section>
 
       <section className="kartu cn-span">
