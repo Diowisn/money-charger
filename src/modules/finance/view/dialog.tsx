@@ -124,7 +124,8 @@ export function KonfirmasiDialog({
         setKonfirmasi(null);
       }
     }}>
-      <section className="dialog-kartu" role="alertdialog" aria-modal="true" aria-labelledby="konfirmasi-judul">
+      <section className="dialog-kartu konfirmasi-kartu" role="alertdialog" aria-modal="true" aria-labelledby="konfirmasi-judul">
+        <span className="konfirmasi-ikon" aria-hidden="true">?</span>
         <h2 id="konfirmasi-judul">{konfirmasi.judul}</h2>
         <p>{konfirmasi.teks}</p>
         <div className="dialog-aksi">

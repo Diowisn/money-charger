@@ -865,6 +865,20 @@ label.cek > span { font-size: 0.72rem; }
 }
 .dialog-kartu > h2, .scan-result-title { margin: 0 0 6px; font-size: 1rem; font-weight: 800; }
 .dialog-kartu > p { color: var(--muted); font-size: 0.77rem; }
+.konfirmasi-kartu { text-align: center; }
+.konfirmasi-ikon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--lime-2);
+  color: var(--hijau-2);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.konfirmasi-kartu .dialog-aksi { justify-content: center; }
 .dialog-aksi, .scan-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .detail-kartu { width: min(520px, 100%); }
 .detail-kepala { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
@@ -894,26 +908,54 @@ label.cek > span { font-size: 0.72rem; }
 
 .toast {
   position: fixed;
-  top: 50%;
+  top: max(20px, env(safe-area-inset-top));
   left: 50%;
   z-index: 110;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
+  width: max-content;
   max-width: min(460px, calc(100vw - 24px));
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--hijau);
-  color: #fff;
-  font-size: 0.74rem;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--hijau-2) 18%, var(--garis));
+  border-radius: 16px;
+  background: var(--kartu);
+  color: var(--teks);
+  font-size: 0.82rem;
   font-weight: 600;
-  box-shadow: var(--bayang-kuat);
-  transform: translate(-50%, -50%);
+  box-shadow: 0 12px 36px rgba(20, 40, 30, 0.2);
+  animation: toast-masuk 240ms cubic-bezier(.2,.8,.2,1) both;
 }
-.toast button { padding: 0 2px; border: 0; background: transparent; color: inherit; font-size: 1rem; }
-.toast.error { background: var(--merah); }
-[data-theme="dark"] .toast:not(.error) { background: var(--lime); color: #10261d; }
-[data-theme="dark"] .toast.error { background: var(--merah-2); color: var(--merah); }
+.toast-ikon {
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--lime-2);
+  color: var(--hijau-2);
+  font-size: 1rem;
+  font-weight: 850;
+  animation: toast-centang 420ms 80ms cubic-bezier(.2,.8,.2,1) both;
+}
+.toast-teks { flex: 1; }
+.toast button { padding: 0 2px; border: 0; background: transparent; color: var(--muted); font-size: 1.1rem; }
+.toast.error { border-color: color-mix(in srgb, var(--merah) 25%, var(--garis)); }
+.toast.error .toast-ikon { background: var(--merah-2); color: var(--merah); }
+[data-theme="dark"] .toast { box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4); }
+@keyframes toast-masuk {
+  from { opacity: 0; transform: translate(-50%, -12px) scale(.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes toast-centang {
+  0% { opacity: 0; transform: scale(.45) rotate(-18deg); }
+  70% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast, .toast-ikon { animation: none; }
+}
 
 /* ---------- Profil ---------- */
 .profil-hero { align-items: center; }

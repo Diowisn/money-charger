@@ -7,7 +7,7 @@ import { DetailDialog, KonfirmasiDialog, ScanDialog } from "./view/dialog";
 import { INTERVAL_LIVE_MS, temaAwal, transaksiEmailBaru as saringTransaksiEmailBaru } from "./view/format";
 import { kompresGambar } from "./view/gambar";
 import { IkonLainnya, IkonRekap, IkonRingkasan, IkonTambah, IkonTransaksi, IkonWawasan } from "./view/ikon";
-import { JUDUL_TAB, MENU_SAMPING, TAB_UTAMA } from "./view/menu";
+import { MENU_SAMPING, TAB_UTAMA } from "./view/menu";
 import { Asisten } from "./view/tab-asisten";
 import { Dompet } from "./view/tab-dompet";
 import { Impor } from "./view/tab-impor";
@@ -303,13 +303,12 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
       </aside>
 
       <div className="app-main">
-        <header className="cn-top">
-          <h1>{tab === "ringkasan" ? "Dashboard" : JUDUL_TAB[tab]}</h1>
-        </header>
-
         {pesan ? (
-          <div className={`toast ${pesan.jenis}`} role="status">
-            <span>{pesan.teks}</span>
+          <div className={`toast ${pesan.jenis}`} role={pesan.jenis === "error" ? "alert" : "status"}>
+            <span className="toast-ikon" aria-hidden="true">
+              {pesan.jenis === "ok" ? "✓" : "!"}
+            </span>
+            <span className="toast-teks">{pesan.teks}</span>
             <button type="button" onClick={() => setPesan(null)} aria-label="Tutup">
               ×
             </button>
