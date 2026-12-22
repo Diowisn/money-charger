@@ -10,8 +10,10 @@ import { pastikanAkunDefault } from "@/modules/accounts/model";
 import {
   batalkanDebt,
   batalkanGoal,
+  batalkanLoan,
   batalkanTransaksi,
   bayarDebt,
+  bayarLoan,
   gantiNamaPos,
   nabungGoal,
   nonaktifkanPos,
@@ -21,11 +23,13 @@ import {
   tambahAliasPos,
   tambahDebt,
   tambahGoal,
+  tambahLoan,
   tambahPos,
   tambahTransaksi,
   ubahTransaksi,
   type InputDebt,
   type InputGoal,
+  type InputLoan,
   type InputTransaksi,
   type InputUbahTransaksi,
   type ItemRencana,
@@ -149,6 +153,18 @@ export async function bayarDebtFinance(id: number, nominal: number | null | unde
 
 export async function batalkanDebtFinance(id: number, userId: string) {
   return batalkanDebt(new PgRepo(undefined, undefined, userId), id);
+}
+
+export async function tambahLoanFinance(input: InputLoan, userId: string) {
+  return tambahLoan(new PgRepo(undefined, undefined, userId), wibDate(Date.now()), input);
+}
+
+export async function bayarLoanFinance(id: number, nominal: number | null | undefined, userId: string) {
+  return bayarLoan(new PgRepo(undefined, undefined, userId), id, nominal);
+}
+
+export async function batalkanLoanFinance(id: number, userId: string) {
+  return batalkanLoan(new PgRepo(undefined, undefined, userId), id);
 }
 
 export async function tambahGoalFinance(input: InputGoal, userId: string) {

@@ -1,5 +1,5 @@
 import {
-  aktifPlan,
+  aktifPlanOpsional,
   hitungAkun,
   hitungAwal,
   hitungPeriode,
@@ -7,12 +7,14 @@ import {
   nominalItem,
   nominalKeluar,
   periodes,
+  planAktifAtauKosong,
   planById,
   totalJatahSubPos,
   totalPlan,
 } from "./engine";
 import { rp } from "./format";
 import { deteksiAnomali } from "./insight";
+import { hitungPinjaman } from "./loans";
 import { addDays, diffDays } from "./parse/date";
 import { TURUNAN, type ProfilAkun, type State, type Tx, type TxTipe, type Wadah } from "./types";
 
@@ -67,6 +69,56 @@ export interface DebtView {
   catatan: string | null;
   status: "aktif" | "lunas" | "batal";
   lewatTempo: boolean;
+}
+
+export interface PinjolView {
+  id: number;
+  nama: string;
+  pokok: number;
+  bungaPersen: number;
+  bungaPeriode: "hari" | "bulan" | "tahun";
+  tenor: number;
+  tenorSatuan: "hari" | "bulan";
+  biayaAdmin: number;
+  tanggal: string;
+  jatuhTempo: string;
+  catatan: string | null;
+  dibayar: number;
+  status: "aktif" | "lunas" | "batal";
+  bungaTotal: number;
+  totalTagihan: number;
+  sisa: number;
+  progres: number;
+  bungaTahunan: number;
+  cicilanPerBulan: number;
+  lewatTempo: boolean;
+  sisaHari: number;
+}
+
+export interface PrioritasUtangView {
+  id: string;
+  jenis: "pinjol" | "utang";
+  nama: string;
+  sisa: number;
+  bungaTahunan: number | null;
+  jatuhTempo: string | null;
+  sisaHari: number | null;
+  lewatTempo: boolean;
+  alasan: string;
+}
+
+export interface PinjolRingkasan {
+  jumlahAktif: number;
+  totalPokok: number;
+  totalBunga: number;
+  totalTagihan: number;
+  totalDibayar: number;
+  totalSisa: number;
+  totalUtangLain: number;
+  totalUtang: number;
+  bebanPerBulan: number;
+  lewatTempo: number;
+  jatuhTempoTerdekat: string | null;
 }
 
 export interface GoalView {
@@ -234,6 +286,8 @@ export interface DashboardData {
     kekuranganDD: number;
     piutangAktif: number;
     utangAktif: number;
+    pinjolAktif: number;
+    totalUtang: number;
     goalTerkumpulAktif: number;
     goalTargetAktif: number;
   };
@@ -248,10 +302,15 @@ export interface DashboardData {
     tabungan: number;
     investasi: number;
     utang: number;
+    utangLain: number;
+    utangPinjol: number;
     netWorth: number;
   };
   otomatis: AturanView[];
   piutang: DebtView[];
+  pinjol: PinjolView[];
+  pinjolRingkasan: PinjolRingkasan;
+  prioritasUtang: PrioritasUtangView[];
   goals: GoalView[];
   posLain: { dd: number; tabungan: number; investasi: number; ddSisa: number };
   transaksi: TxView[];
@@ -375,7 +434,8 @@ export function hitungTrenPengeluaran(state: State, hariIni: string, jumlahHari 
 
 export function bangunDashboard(state: State, hariIni: string): DashboardData {
   const ps = periodes(state);
-  const planAktif = aktifPlan(state);
+  const planAktifAsli = aktifPlanOpsional(state);
+  const planAktif = planAktifAsli ?? planAktifAtauKosong(state);
   const perAktif = [...ps].reverse().find((p) => p.start <= hariIni) ?? null;
   const perBerjalan = perAktif ? hitungPeriode(state, ps, perAktif) : null;
   const statistik = perBerjalan ?? hitungAwal(state, hariIni);
@@ -468,6 +528,115 @@ export function bangunDashboard(state: State, hariIni: string): DashboardData {
   const utangAktif = piutang
     .filter((d) => d.status === "aktif" && d.jenis === "utang")
     .reduce((s, d) => s + d.sisa, 0);
+
+  const pinjol: PinjolView[] = state.loans
+    .filter((l) => l.status !== "batal")
+    .map((l) => {
+      const hitung = hitungPinjaman(l);
+      const sisa = Math.max(0, hitung.totalTagihan - l.dibayar);
+      return {
+        id: l.id,
+        nama: l.nama,
+        pokok: l.pokok,
+        bungaPersen: l.bungaPersen,
+        bungaPeriode: l.bungaPeriode,
+        tenor: l.tenor,
+        tenorSatuan: l.tenorSatuan,
+        biayaAdmin: l.biayaAdmin,
+        tanggal: l.tanggal,
+        jatuhTempo: l.jatuhTempo,
+        catatan: l.catatan,
+        dibayar: l.dibayar,
+        status: l.status,
+        bungaTotal: hitung.bungaTotal,
+        totalTagihan: hitung.totalTagihan,
+        sisa,
+        progres: hitung.totalTagihan > 0 ? Math.min(1, l.dibayar / hitung.totalTagihan) : 0,
+        bungaTahunan: hitung.bungaTahunan,
+        cicilanPerBulan: hitung.cicilanPerBulan,
+        lewatTempo: l.status === "aktif" && l.jatuhTempo < hariIni,
+        sisaHari: diffDays(l.jatuhTempo, hariIni),
+      };
+    })
+    .sort((a, b) => {
+      if (a.status !== b.status) return a.status === "aktif" ? -1 : 1;
+      return a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : b.id - a.id;
+    });
+  const pinjolAktifList = pinjol.filter((l) => l.status === "aktif");
+  const pinjolSisa = pinjolAktifList.reduce((s, l) => s + l.sisa, 0);
+  const totalUtang = utangAktif + pinjolSisa;
+
+  const prioritasUtang: PrioritasUtangView[] = [
+    ...pinjolAktifList.map((l) => {
+      const sisaHari = l.sisaHari;
+      const alasan = l.lewatTempo
+        ? "Lewat tempo"
+        : l.bungaTahunan > 0
+          ? `Bunga ${l.bungaTahunan.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%/tahun`
+          : sisaHari <= 7
+            ? `Jatuh tempo ${sisaHari === 0 ? "hari ini" : `${sisaHari} hari lagi`}`
+            : "Tanpa bunga";
+      return {
+        id: `pinjol-${l.id}`,
+        jenis: "pinjol" as const,
+        nama: l.nama,
+        sisa: l.sisa,
+        bungaTahunan: l.bungaTahunan,
+        jatuhTempo: l.jatuhTempo,
+        sisaHari,
+        lewatTempo: l.lewatTempo,
+        alasan,
+      };
+    }),
+    ...piutang
+      .filter((d) => d.status === "aktif" && d.jenis === "utang")
+      .map((d) => {
+        const sisaHari = d.jatuhTempo ? diffDays(d.jatuhTempo, hariIni) : null;
+        const alasan = d.lewatTempo
+          ? "Lewat tempo"
+          : sisaHari !== null && sisaHari <= 7
+            ? `Jatuh tempo ${sisaHari === 0 ? "hari ini" : `${sisaHari} hari lagi`}`
+            : "Tanpa bunga";
+        return {
+          id: `utang-${d.id}`,
+          jenis: "utang" as const,
+          nama: d.nama,
+          sisa: d.sisa,
+          bungaTahunan: null,
+          jatuhTempo: d.jatuhTempo,
+          sisaHari,
+          lewatTempo: d.lewatTempo,
+          alasan,
+        };
+      }),
+  ].sort((a, b) => {
+    if (a.lewatTempo !== b.lewatTempo) return a.lewatTempo ? -1 : 1;
+    const bungaA = a.bungaTahunan ?? 0;
+    const bungaB = b.bungaTahunan ?? 0;
+    if (bungaB !== bungaA) return bungaB - bungaA;
+    const hariA = a.sisaHari ?? Number.MAX_SAFE_INTEGER;
+    const hariB = b.sisaHari ?? Number.MAX_SAFE_INTEGER;
+    return hariA - hariB || b.sisa - a.sisa;
+  });
+
+  const pinjolRingkasan: PinjolRingkasan = {
+    jumlahAktif: pinjolAktifList.length,
+    totalPokok: pinjolAktifList.reduce((s, l) => s + l.pokok, 0),
+    totalBunga: pinjolAktifList.reduce((s, l) => s + l.bungaTotal, 0),
+    totalTagihan: pinjolAktifList.reduce((s, l) => s + l.totalTagihan, 0),
+    totalDibayar: pinjolAktifList.reduce((s, l) => s + l.dibayar, 0),
+    totalSisa: pinjolSisa,
+    totalUtangLain: utangAktif,
+    totalUtang,
+    bebanPerBulan: pinjolAktifList.reduce((s, l) => s + l.cicilanPerBulan, 0),
+    lewatTempo: pinjolAktifList.filter((l) => l.lewatTempo).length,
+    jatuhTempoTerdekat:
+      pinjolAktifList
+        .map((l) => l.jatuhTempo)
+        .sort()
+        .at(0) ?? null,
+  };
+
   const dompetAkun = hitungAkun(state);
 
   const tren = hitungTrenPengeluaran(state, hariIni);
@@ -545,6 +714,8 @@ export function bangunDashboard(state: State, hariIni: string): DashboardData {
       kekuranganDD: statistik.kekuranganDD,
       piutangAktif,
       utangAktif,
+      pinjolAktif: pinjolSisa,
+      totalUtang,
       goalTerkumpulAktif,
       goalTargetAktif,
     },
@@ -573,11 +744,16 @@ export function bangunDashboard(state: State, hariIni: string): DashboardData {
       total: dompetAkun.total,
       tabungan: wadah.tabungan,
       investasi: wadah.investasi,
-      utang: utangAktif,
-      netWorth: dompetAkun.total + wadah.tabungan + wadah.investasi - utangAktif,
+      utang: totalUtang,
+      utangLain: utangAktif,
+      utangPinjol: pinjolSisa,
+      netWorth: dompetAkun.total + wadah.tabungan + wadah.investasi - totalUtang,
     },
     otomatis: [],
     piutang,
+    pinjol,
+    pinjolRingkasan,
+    prioritasUtang,
     goals,
     posLain: {
       dd,
@@ -599,7 +775,9 @@ export function bangunDashboard(state: State, hariIni: string): DashboardData {
       aiReviewAktif: state.config.aiReviewAktif,
     },
     bolehSetup: ps.length === 0,
-    rencana: { id: planAktif.id, nama: planAktif.nama, total: totalPlan(planAktif) },
+    rencana: planAktifAsli
+      ? { id: planAktifAsli.id, nama: planAktifAsli.nama, total: totalPlan(planAktifAsli) }
+      : null,
     rencanaLain: {
       dd: nominalItem(planAktif, "dd"),
       tabungan: nominalItem(planAktif, "tabungan"),

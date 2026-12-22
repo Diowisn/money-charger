@@ -30,7 +30,7 @@ export async function daftar(
     );
     const userId = user.rows[0].id;
     if (firstUser) {
-      for (const table of ["groups", "sub_posts", "aliases", "plan_versions", "plan_items", "transactions", "debts", "saving_goals", "config"]) {
+      for (const table of ["groups", "sub_posts", "aliases", "plan_versions", "plan_items", "transactions", "debts", "loans", "saving_goals", "config"]) {
         await client.query(`UPDATE ${table} SET user_id = $1 WHERE user_id IS NULL`, [userId]);
       }
     } else {

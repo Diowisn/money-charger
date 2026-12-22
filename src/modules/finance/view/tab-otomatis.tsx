@@ -142,7 +142,7 @@ export function Otomatis({
           </Tombol>
         </div>
         <p className="muted kecil">
-          Berisi tagihan berulang, jatuh tempo utang/piutang, dan target tabungan 6 bulan ke depan. URL langganan
+          Berisi tagihan berulang, jatuh tempo utang/piutang/pinjol, dan target tabungan 6 bulan ke depan. URL langganan
           membuat kalender ikut diperbarui otomatis.
         </p>
         {pesanKalender ? <p className="muted kecil">{pesanKalender}</p> : null}

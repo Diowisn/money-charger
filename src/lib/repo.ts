@@ -1,4 +1,4 @@
-import type { Debt, NewAkun, NewDebt, NewSavingGoal, NewTx, Pending, PlanItem, SavingGoal, State } from "./types";
+import type { Debt, Loan, NewAkun, NewDebt, NewLoan, NewSavingGoal, NewTx, Pending, PlanItem, SavingGoal, State } from "./types";
 
 /**
  * Akses data. Semua aturan uang ada di engine.ts (fungsi murni); Repo hanya menyimpan
@@ -35,6 +35,8 @@ export interface Repo {
   addAccount(a: NewAkun): Promise<number>;
   addDebt(d: NewDebt): Promise<number>;
   updateDebt(id: number, patch: { dibayar?: number; status?: Debt["status"] }): Promise<void>;
+  addLoan(l: NewLoan): Promise<number>;
+  updateLoan(id: number, patch: { dibayar?: number; status?: Loan["status"] }): Promise<void>;
 
   addGoal(g: NewSavingGoal): Promise<number>;
   updateGoal(id: number, patch: { terkumpul?: number; status?: SavingGoal["status"] }): Promise<void>;

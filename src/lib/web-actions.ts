@@ -8,6 +8,7 @@ import {
   planById,
   totalPlan,
 } from "./engine";
+import { hitungPinjaman } from "./loans";
 import { diffDays } from "./parse/date";
 import { norm } from "./parse/pos";
 import type { Repo } from "./repo";
@@ -17,9 +18,11 @@ import {
   WADAH,
   buatTx,
   type AkunTipe,
+  type BungaPeriode,
   type DebtJenis,
   type PlanItem,
   type State,
+  type TenorSatuan,
   type TxTipe,
   type Wadah,
 } from "./types";
@@ -31,7 +34,7 @@ const TIPE_TRANSAKSI = new Set(["out", "in", "gaji", "bonus", "tarik", "pindah"]
 
 function bulat(n: unknown, bolehNol: boolean): number {
   const v = typeof n === "string" ? Number(n) : n;
-  if (typeof v !== "number" || !Number.isFinite(v) || !Number.isInteger(v)) {
+  if (typeof v !== "number" || !Number.isFinite(v) || !Number.isSafeInteger(v)) {
     throw new AksiError("Nominal harus bilangan bulat.");
   }
   if (v < 0 || (!bolehNol && v === 0)) {
@@ -64,6 +67,34 @@ function tanggalKalender(s: unknown): string {
 function jenisDebtSah(v: unknown): DebtJenis {
   if (v !== "piutang" && v !== "utang") throw new AksiError("Jenis harus piutang atau utang.");
   return v;
+}
+
+function bungaPeriodeSah(v: unknown): BungaPeriode {
+  if (v !== "hari" && v !== "bulan" && v !== "tahun") {
+    throw new AksiError("Periode bunga harus hari, bulan, atau tahun.");
+  }
+  return v;
+}
+
+function tenorSatuanSah(v: unknown): TenorSatuan {
+  if (v !== "hari" && v !== "bulan") throw new AksiError("Satuan tenor harus hari atau bulan.");
+  return v;
+}
+
+function angkaBungaSah(v: unknown): number {
+  const n = typeof v === "string" ? Number(v) : v;
+  if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 1000) {
+    throw new AksiError("Bunga harus antara 0 dan 1000 persen.");
+  }
+  return Math.round(n * 10000) / 10000;
+}
+
+function tenorSah(v: unknown): number {
+  const n = typeof v === "string" ? Number(v) : v;
+  if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 3650) {
+    throw new AksiError("Tenor harus bilangan bulat 1 sampai 3650.");
+  }
+  return n;
 }
 
 function wadahSah(v: unknown, fallback: Wadah | null = null): Wadah {
@@ -618,6 +649,84 @@ export async function batalkanDebt(r: Repo, id: number): Promise<void> {
     const d = state.debts.find((x) => x.id === Number(id));
     if (!d) throw new AksiError("Catatan piutang/utang tidak ditemukan.");
     await tx.updateDebt(d.id, { status: "batal" });
+  });
+}
+
+export interface InputLoan {
+  nama: string;
+  pokok: number;
+  bungaPersen: number;
+  bungaPeriode: BungaPeriode | string;
+  tenor: number;
+  tenorSatuan: TenorSatuan | string;
+  biayaAdmin?: number;
+  tanggal: string;
+  catatan?: string | null;
+}
+
+export async function tambahLoan(r: Repo, hariIni: string, input: InputLoan): Promise<{ id: number }> {
+  return r.transaction(async (tx) => {
+    const nama = String(input.nama ?? "").trim().slice(0, 80);
+    if (!nama) throw new AksiError("Nama pinjol wajib diisi.");
+    const pokok = bulat(input.pokok, false);
+    const bungaPersen = angkaBungaSah(input.bungaPersen);
+    const bungaPeriode = bungaPeriodeSah(input.bungaPeriode);
+    const tenor = tenorSah(input.tenor);
+    const tenorSatuan = tenorSatuanSah(input.tenorSatuan);
+    const biayaAdmin =
+      input.biayaAdmin === undefined || input.biayaAdmin === null || (input.biayaAdmin as unknown) === ""
+        ? 0
+        : bulat(input.biayaAdmin, true);
+    const tanggal = tanggalSah(input.tanggal, hariIni);
+    const catatan = typeof input.catatan === "string" ? input.catatan.trim().slice(0, 200) || null : null;
+    const hitung = hitungPinjaman({ pokok, bungaPersen, bungaPeriode, tenor, tenorSatuan, biayaAdmin, tanggal });
+    if (!Number.isSafeInteger(hitung.totalTagihan)) {
+      throw new AksiError("Total tagihan terlalu besar untuk dihitung dengan aman.");
+    }
+    const id = await tx.addLoan({
+      nama,
+      pokok,
+      bungaPersen,
+      bungaPeriode,
+      tenor,
+      tenorSatuan,
+      biayaAdmin,
+      tanggal,
+      jatuhTempo: hitung.jatuhTempo,
+      catatan,
+      dibayar: 0,
+    });
+    return { id };
+  });
+}
+
+export async function bayarLoan(
+  r: Repo,
+  id: number,
+  nominal?: number | null,
+): Promise<{ sisa: number; lunas: boolean }> {
+  return r.transaction(async (tx) => {
+    const state = await tx.load();
+    const l = state.loans.find((x) => x.id === Number(id));
+    if (!l) throw new AksiError("Catatan pinjol tidak ditemukan.");
+    if (l.status !== "aktif") throw new AksiError("Catatan ini sudah tidak aktif.");
+    const hitung = hitungPinjaman(l);
+    const sisa = Math.max(0, hitung.totalTagihan - l.dibayar);
+    const bayar = nominal === undefined || nominal === null ? sisa : bulat(nominal, false);
+    if (bayar > sisa) throw new AksiError(`Nominal melebihi sisa ${sisa.toLocaleString("id-ID")}.`);
+    const dibayar = l.dibayar + bayar;
+    const lunas = dibayar >= hitung.totalTagihan;
+    await tx.updateLoan(l.id, { dibayar, status: lunas ? "lunas" : "aktif" });
+    return { sisa: Math.max(0, hitung.totalTagihan - dibayar), lunas };
+  });
+}
+
+export async function batalkanLoan(r: Repo, id: number): Promise<void> {
+  await r.transaction(async (tx) => {
+    const state = await tx.load();
+    const l = state.loans.find((x) => x.id === Number(id));
+    if (!l) throw new AksiError("Catatan pinjol tidak ditemukan.");
+    await tx.updateLoan(l.id, { status: "batal" });
   });
 }
 

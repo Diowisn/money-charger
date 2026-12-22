@@ -99,13 +99,18 @@ export function Ringkasan({
         teks: `${d.jenis === "piutang" ? "Piutang" : "Utang"} ${d.nama} dicatat`,
         waktu: d.tanggal,
       })),
+      ...data.pinjol.slice(0, 2).map((l) => ({
+        id: `l${l.id}`,
+        teks: `Pinjol ${l.nama} dicatat`,
+        waktu: l.tanggal,
+      })),
       ...data.otomatis
         .filter((o) => o.terakhirJalan)
         .slice(0, 2)
         .map((o) => ({ id: `o${o.id}`, teks: `Aturan ${o.nama} dijalankan`, waktu: o.terakhirJalan as string })),
     ];
     return daftar.sort((a, b) => (a.waktu < b.waktu ? 1 : -1)).slice(0, 4);
-  }, [data.goals, data.piutang, data.otomatis]);
+  }, [data.goals, data.piutang, data.pinjol, data.otomatis]);
 
   return (
     <div className="dh">

@@ -249,4 +249,65 @@ describe("PgRepo di Postgres sungguhan", () => {
     await kirim("hapus terakhir", "2026-12-05");
     expect(await kirim("ya", "2026-12-05")).toContain("terbuka kembali");
   });
+
+  it("menyimpan, memuat, mengubah, dan mengisolasi pinjol", async () => {
+    const r = new PgRepo(adapter, true, ownerId);
+    const lain = await adapter.query("INSERT INTO auth_users (email) VALUES ('pinjol@example.com') RETURNING id");
+    const userIdLain = lain.rows[0].id as string;
+    const id = await r.addLoan({
+      nama: "Kredivo",
+      pokok: 1_000_000,
+      bungaPersen: 0.3,
+      bungaPeriode: "hari",
+      tenor: 14,
+      tenorSatuan: "hari",
+      biayaAdmin: 5_000,
+      tanggal: "2026-11-01",
+      jatuhTempo: "2026-11-15",
+      catatan: "uji",
+      dibayar: 0,
+    });
+    const idDefault = await r.addLoan({
+      nama: "Tanpa jatuh tempo",
+      pokok: 200_000,
+      bungaPersen: 0,
+      bungaPeriode: "bulan",
+      tenor: 1,
+      tenorSatuan: "bulan",
+      biayaAdmin: 0,
+      tanggal: "2026-11-02",
+      catatan: null,
+      dibayar: 0,
+    });
+    try {
+      const dimuat = (await r.load()).loans;
+      expect(dimuat.find((l) => l.id === id)).toMatchObject({
+        nama: "Kredivo",
+        pokok: 1_000_000,
+        bungaPersen: 0.3,
+        bungaPeriode: "hari",
+        tenor: 14,
+        tenorSatuan: "hari",
+        biayaAdmin: 5_000,
+        tanggal: "2026-11-01",
+        jatuhTempo: "2026-11-15",
+        catatan: "uji",
+        dibayar: 0,
+        status: "aktif",
+      });
+      expect(dimuat.find((l) => l.id === idDefault)?.jatuhTempo).toBe("2026-11-02");
+
+      await r.updateLoan(id, { dibayar: 100_000 });
+      await r.updateLoan(id, { status: "lunas" });
+      expect((await r.load()).loans.find((l) => l.id === id)).toMatchObject({ dibayar: 100_000, status: "lunas" });
+
+      const repoLain = new PgRepo(adapter, true, userIdLain);
+      expect((await repoLain.load()).loans).toHaveLength(0);
+      await repoLain.updateLoan(id, { status: "batal" });
+      expect((await r.load()).loans.find((l) => l.id === id)?.status).toBe("lunas");
+    } finally {
+      await adapter.query("DELETE FROM loans WHERE id = ANY($1::bigint[])", [[id, idDefault]]);
+      await adapter.query("DELETE FROM auth_users WHERE id = $1", [userIdLain]);
+    }
+  });
 });

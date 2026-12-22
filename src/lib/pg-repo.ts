@@ -11,7 +11,7 @@ import {
   SEED_SUBPOS,
   SEED_TABUNGAN,
 } from "./seed";
-import type { Debt, NewAkun, NewDebt, NewSavingGoal, NewTx, Pending, PlanItem, SavingGoal, State, Tx, Wadah } from "./types";
+import type { Debt, Loan, NewAkun, NewDebt, NewLoan, NewSavingGoal, NewTx, Pending, PlanItem, SavingGoal, State, Tx, Wadah } from "./types";
 
 // bigint (int8) -> number, date -> string 'YYYY-MM-DD' (hindari konversi zona waktu)
 types.setTypeParser(20, (v) => Number(v));
@@ -50,7 +50,7 @@ export class PgRepo implements Repo {
         "WITH moved AS (UPDATE groups SET user_id = $1 WHERE user_id IS NULL RETURNING id) SELECT count(*)::int AS n FROM moved",
         [userId],
       );
-      for (const table of ["sub_posts", "aliases", "plan_versions", "plan_items", "transactions", "debts", "saving_goals"]) {
+      for (const table of ["sub_posts", "aliases", "plan_versions", "plan_items", "transactions", "debts", "loans", "saving_goals"]) {
         await db.db.query(`UPDATE ${table} SET user_id = $1 WHERE user_id IS NULL`, [userId]);
       }
       await db.db.query("UPDATE config SET user_id = $1 WHERE user_id IS NULL", [userId]);
@@ -115,7 +115,7 @@ export class PgRepo implements Repo {
   async load(): Promise<State> {
     const userId = this.financeUser();
     const q = (t: string) => this.db.query(t, t.includes("$1") ? [userId] : undefined).then((r) => r.rows);
-    const [cfg, accounts, groups, subs, aliases, plans, items, txs, debts, goals] = await Promise.all([
+    const [cfg, accounts, groups, subs, aliases, plans, items, txs, debts, loans, goals] = await Promise.all([
       q("SELECT kunci, nilai FROM config WHERE user_id IS NOT DISTINCT FROM $1"),
       q("SELECT id, nama, tipe, saldo_awal, urutan, aktif FROM accounts WHERE user_id IS NOT DISTINCT FROM $1 ORDER BY urutan, id"),
       q("SELECT id, nama, urutan FROM groups WHERE user_id IS NOT DISTINCT FROM $1 ORDER BY urutan, id"),
@@ -125,6 +125,7 @@ export class PgRepo implements Repo {
       q("SELECT plan_version_id, tipe, sub_post_id, nominal FROM plan_items WHERE user_id IS NOT DISTINCT FROM $1 ORDER BY id"),
       q("SELECT * FROM transactions WHERE user_id IS NOT DISTINCT FROM $1 ORDER BY id"),
       q("SELECT * FROM debts WHERE user_id IS NOT DISTINCT FROM $1 ORDER BY id"),
+      q("SELECT * FROM loans WHERE user_id IS NOT DISTINCT FROM $1 ORDER BY id"),
       q("SELECT * FROM saving_goals WHERE user_id IS NOT DISTINCT FROM $1 ORDER BY id"),
     ]);
     const config = parseConfig(Object.fromEntries(cfg.map((r) => [r.kunci, r.nilai])));
@@ -191,6 +192,23 @@ export class PgRepo implements Repo {
           jatuhTempo: d.jatuh_tempo,
           catatan: d.catatan,
           status: d.status,
+        }),
+      ),
+      loans: loans.map(
+        (l): Loan => ({
+          id: l.id,
+          nama: l.nama,
+          pokok: l.pokok,
+          bungaPersen: Number(l.bunga_persen),
+          bungaPeriode: l.bunga_periode,
+          tenor: l.tenor,
+          tenorSatuan: l.tenor_satuan,
+          biayaAdmin: l.biaya_admin,
+          tanggal: l.tanggal,
+          jatuhTempo: l.jatuh_tempo,
+          catatan: l.catatan,
+          dibayar: l.dibayar,
+          status: l.status,
         }),
       ),
       goals: goals.map(
@@ -489,6 +507,38 @@ export class PgRepo implements Repo {
   async updateDebt(id: number, patch: { dibayar?: number; status?: Debt["status"] }) {
     if (patch.dibayar !== undefined) await this.db.query("UPDATE debts SET dibayar = $2 WHERE id = $1 AND user_id IS NOT DISTINCT FROM $3", [id, patch.dibayar, this.financeUser()]);
     if (patch.status !== undefined) await this.db.query("UPDATE debts SET status = $2 WHERE id = $1 AND user_id IS NOT DISTINCT FROM $3", [id, patch.status, this.financeUser()]);
+  }
+
+  async addLoan(l: NewLoan) {
+    const r = await this.db.query(
+      `INSERT INTO loans (user_id, nama, pokok, bunga_persen, bunga_periode, tenor, tenor_satuan,
+                          biaya_admin, tanggal, jatuh_tempo, catatan, dibayar, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+      [
+        this.financeUser(),
+        l.nama,
+        l.pokok,
+        l.bungaPersen,
+        l.bungaPeriode,
+        l.tenor,
+        l.tenorSatuan,
+        l.biayaAdmin,
+        l.tanggal,
+        l.jatuhTempo ?? l.tanggal,
+        l.catatan ?? null,
+        l.dibayar ?? 0,
+        l.status ?? "aktif",
+      ],
+    );
+    return Number(r.rows[0].id);
+  }
+  async updateLoan(id: number, patch: { dibayar?: number; status?: Loan["status"] }) {
+    if (patch.dibayar !== undefined) {
+      await this.db.query("UPDATE loans SET dibayar = $2 WHERE id = $1 AND user_id IS NOT DISTINCT FROM $3", [id, patch.dibayar, this.financeUser()]);
+    }
+    if (patch.status !== undefined) {
+      await this.db.query("UPDATE loans SET status = $2 WHERE id = $1 AND user_id IS NOT DISTINCT FROM $3", [id, patch.status, this.financeUser()]);
+    }
   }
 
   async addGoal(g: NewSavingGoal) {

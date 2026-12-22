@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { buatIcs, type IcsEvent } from "@/lib/ics";
 import { rp } from "@/lib/format";
+import { hitungPinjaman } from "@/lib/loans";
 import { addDays, wibDate } from "@/lib/parse/date";
 import { getPool, PgRepo } from "@/lib/pg-repo";
 import { daftarAturan, jatuhTempo } from "@/modules/recurring/model";
@@ -64,6 +65,20 @@ export async function buatKalender(userId: string, hariIni = wibDate(Date.now())
       tanggal: debt.jatuhTempo,
       ringkasan: `${debt.jenis === "utang" ? "Bayar utang" : "Tagih piutang"}: ${debt.nama}`,
       deskripsi: `Sisa ${rp(sisa)} dari ${rp(debt.nominal)}`,
+      pengingatHari: 1,
+    });
+  }
+
+  for (const loan of state.loans) {
+    if (loan.status !== "aktif") continue;
+    if (loan.jatuhTempo < hariIni || loan.jatuhTempo > batas) continue;
+    const hitung = hitungPinjaman(loan);
+    const sisa = Math.max(0, hitung.totalTagihan - loan.dibayar);
+    events.push({
+      uid: `loan-${loan.id}@money-charger`,
+      tanggal: loan.jatuhTempo,
+      ringkasan: `Bayar pinjol: ${loan.nama}`,
+      deskripsi: `Sisa ${rp(sisa)} dari ${rp(hitung.totalTagihan)}`,
       pengingatHari: 1,
     });
   }

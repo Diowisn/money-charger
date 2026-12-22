@@ -157,6 +157,27 @@ CREATE TABLE IF NOT EXISTS debts (
 CREATE INDEX IF NOT EXISTS idx_debts_status ON debts (status);
 CREATE INDEX IF NOT EXISTS idx_debts_jenis ON debts (jenis);
 
+CREATE TABLE IF NOT EXISTS loans (
+  id             BIGSERIAL PRIMARY KEY,
+  user_id        UUID REFERENCES auth_users(id) ON DELETE CASCADE,
+  nama           TEXT NOT NULL,
+  pokok          BIGINT NOT NULL CHECK (pokok > 0),
+  bunga_persen   DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (bunga_persen >= 0),
+  bunga_periode  TEXT NOT NULL DEFAULT 'bulan' CHECK (bunga_periode IN ('hari','bulan','tahun')),
+  tenor          INT NOT NULL CHECK (tenor > 0),
+  tenor_satuan   TEXT NOT NULL DEFAULT 'bulan' CHECK (tenor_satuan IN ('hari','bulan')),
+  biaya_admin    BIGINT NOT NULL DEFAULT 0 CHECK (biaya_admin >= 0),
+  tanggal        DATE NOT NULL,
+  jatuh_tempo    DATE NOT NULL,
+  catatan        TEXT,
+  dibayar        BIGINT NOT NULL DEFAULT 0 CHECK (dibayar >= 0),
+  status         TEXT NOT NULL DEFAULT 'aktif' CHECK (status IN ('aktif','lunas','batal')),
+  dibuat_pada    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE loans ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth_users(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_loans_user ON loans (user_id);
+CREATE INDEX IF NOT EXISTS idx_loans_status ON loans (status);
+
 CREATE TABLE IF NOT EXISTS saving_goals (
   id              BIGSERIAL PRIMARY KEY,
   user_id         UUID REFERENCES auth_users(id) ON DELETE CASCADE,

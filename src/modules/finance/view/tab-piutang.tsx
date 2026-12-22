@@ -81,7 +81,7 @@ export function Piutang({
         <article className="stat-kartu">
           <p className="stat-label">Utang aktif</p>
           <p className="angka">{rp(totalUtang)}</p>
-          <p className="muted kecil">Kita berutang</p>
+          <p className="muted kecil">Kita berutang · belum termasuk pinjol</p>
         </article>
       </div>
 

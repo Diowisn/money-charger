@@ -9,7 +9,7 @@ import {
   SEED_TABUNGAN,
 } from "./seed";
 import { parseConfig } from "./engine";
-import type { Debt, NewAkun, NewDebt, NewSavingGoal, NewTx, Pending, PlanItem, SavingGoal, State, Tx } from "./types";
+import type { Debt, Loan, NewAkun, NewDebt, NewLoan, NewSavingGoal, NewTx, Pending, PlanItem, SavingGoal, State, Tx } from "./types";
 
 interface Data {
   allowed: string[];
@@ -21,11 +21,12 @@ interface Data {
   plans: State["plans"];
   txs: Tx[];
   debts: Debt[];
+  loans: Loan[];
   goals: SavingGoal[];
   pendings: (Pending & { status: string })[];
   inbound: Map<string, string>;
   outbox: { id: number; waNumber: string; pesan: string }[];
-  seq: { tx: number; plan: number; sub: number; pending: number; debt: number; goal: number; outbox: number; account: number };
+  seq: { tx: number; plan: number; sub: number; pending: number; debt: number; loan: number; goal: number; outbox: number; account: number };
 }
 
 /** Implementasi dalam memori, dipakai pengujian. Perilakunya mengikuti PgRepo. */
@@ -44,11 +45,12 @@ export class MemRepo implements Repo {
       plans: [],
       txs: [],
       debts: [],
+      loans: [],
       goals: [],
       pendings: [],
       inbound: new Map(),
       outbox: [],
-      seq: { tx: 0, plan: 0, sub: 0, pending: 0, debt: 0, goal: 0, outbox: 0, account: 0 },
+      seq: { tx: 0, plan: 0, sub: 0, pending: 0, debt: 0, loan: 0, goal: 0, outbox: 0, account: 0 },
     };
     this.seed();
   }
@@ -82,6 +84,7 @@ export class MemRepo implements Repo {
       plans: d.plans,
       txs: d.txs,
       debts: d.debts,
+      loans: d.loans,
       goals: d.goals,
     });
   }
@@ -199,6 +202,19 @@ export class MemRepo implements Repo {
     if (!d) return;
     if (patch.dibayar !== undefined) d.dibayar = patch.dibayar;
     if (patch.status !== undefined) d.status = patch.status;
+  }
+
+  async addLoan(l: NewLoan) {
+    const id = ++this.d.seq.loan;
+    this.d.loans.push({ ...l, jatuhTempo: l.jatuhTempo ?? l.tanggal, dibayar: l.dibayar ?? 0, id, status: l.status ?? "aktif" });
+    return id;
+  }
+
+  async updateLoan(id: number, patch: { dibayar?: number; status?: Loan["status"] }) {
+    const l = this.d.loans.find((x) => x.id === id);
+    if (!l) return;
+    if (patch.dibayar !== undefined) l.dibayar = patch.dibayar;
+    if (patch.status !== undefined) l.status = patch.status;
   }
 
   async addGoal(g: NewSavingGoal) {

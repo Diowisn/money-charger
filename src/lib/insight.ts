@@ -77,10 +77,17 @@ export function susunKonteksInsight(data: DashboardData): string {
     }
   }
 
-  if (r.piutangAktif > 0 || r.utangAktif > 0) {
-    baris.push(`Piutang aktif ${rp(r.piutangAktif)}, utang aktif ${rp(r.utangAktif)}.`);
+  if (r.piutangAktif > 0 || r.utangAktif > 0 || r.pinjolAktif > 0) {
+    baris.push(
+      `Piutang aktif ${rp(r.piutangAktif)}, utang lain aktif ${rp(r.utangAktif)}, pinjol aktif ${rp(r.pinjolAktif)}, total utang ${rp(r.totalUtang)}.`,
+    );
     for (const d of data.piutang.filter((x) => x.status === "aktif").slice(0, 6)) {
       baris.push(`- ${d.jenis === "piutang" ? "Piutang" : "Utang"} ${d.nama}: sisa ${rp(d.sisa)}`);
+    }
+    for (const l of data.pinjol.filter((x) => x.status === "aktif").slice(0, 6)) {
+      baris.push(
+        `- Pinjol ${l.nama}: sisa ${rp(l.sisa)} dari ${rp(l.totalTagihan)}, bunga ${l.bungaPersen}%/${l.bungaPeriode}, tenor ${l.tenor} ${l.tenorSatuan}, tempo ${l.jatuhTempo}`,
+      );
     }
   }
 

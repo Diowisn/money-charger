@@ -32,14 +32,26 @@ export function parseConfig(m: Record<string, string>): Config {
 
 // ---------- rencana ----------
 
+export function aktifPlanOpsional(state: State): PlanVersion | null {
+  return [...state.plans].reverse().find((x) => x.status === "aktif") ?? null;
+}
+
 export function aktifPlan(state: State): PlanVersion {
-  const p = [...state.plans].reverse().find((x) => x.status === "aktif");
+  const p = aktifPlanOpsional(state);
   if (!p) throw new Error("Tidak ada rencana aktif. Jalankan npm run db:setup.");
   return p;
 }
 
+function planKosong(): PlanVersion {
+  return { id: 0, nama: "Belum ada rencana", status: "aktif", items: [] };
+}
+
+export function planAktifAtauKosong(state: State): PlanVersion {
+  return aktifPlanOpsional(state) ?? planKosong();
+}
+
 export function planById(state: State, id: number | null): PlanVersion {
-  return state.plans.find((p) => p.id === id) ?? aktifPlan(state);
+  return state.plans.find((p) => p.id === id) ?? aktifPlanOpsional(state) ?? planKosong();
 }
 
 export function totalPlan(plan: PlanVersion): number {
@@ -185,7 +197,7 @@ export function hitungPeriode(state: State, ps: Periode[], p: Periode): PeriodeH
 
 export function hitungAwal(state: State, hariIni: string): RingkasanPeriode {
   const ps = periodes(state);
-  const plan = aktifPlan(state);
+  const plan = planAktifAtauKosong(state);
   const batas = ps[0]?.start ?? null;
   const txs = berlaku(state).filter(
     (t) => t.tanggal <= hariIni && (batas === null || t.tanggal < batas),

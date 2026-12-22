@@ -169,6 +169,32 @@ export interface Debt {
 
 export type NewDebt = Omit<Debt, "id" | "status"> & { status?: DebtStatus };
 
+export type BungaPeriode = "hari" | "bulan" | "tahun";
+export type TenorSatuan = "hari" | "bulan";
+export type LoanStatus = "aktif" | "lunas" | "batal";
+
+export interface Loan {
+  id: number;
+  nama: string;
+  pokok: number;
+  bungaPersen: number;
+  bungaPeriode: BungaPeriode;
+  tenor: number;
+  tenorSatuan: TenorSatuan;
+  biayaAdmin: number;
+  tanggal: string;
+  jatuhTempo: string;
+  catatan: string | null;
+  dibayar: number;
+  status: LoanStatus;
+}
+
+export type NewLoan = Omit<Loan, "id" | "jatuhTempo" | "dibayar" | "status"> & {
+  jatuhTempo?: string;
+  dibayar?: number;
+  status?: LoanStatus;
+};
+
 export type GoalStatus = "aktif" | "selesai" | "batal";
 
 export interface SavingGoal {
@@ -196,6 +222,7 @@ export interface State {
   plans: PlanVersion[];
   txs: Tx[];
   debts: Debt[];
+  loans: Loan[];
   goals: SavingGoal[];
 }
 

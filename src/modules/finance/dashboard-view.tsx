@@ -12,6 +12,7 @@ import { Asisten } from "./view/tab-asisten";
 import { Dompet } from "./view/tab-dompet";
 import { Impor } from "./view/tab-impor";
 import { Lainnya } from "./view/tab-lainnya";
+import { Pinjol } from "./view/tab-pinjol";
 import { Piutang } from "./view/tab-piutang";
 import { Otomatis } from "./view/tab-otomatis";
 import { Pos } from "./view/tab-pos";
@@ -376,7 +377,8 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
           ) : null}
           {tab === "pos" ? <Pos data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} /> : null}
           {tab === "dompet" ? <Dompet data={data} kirim={kirim} sibuk={sibuk} /> : null}
-                    {tab === "piutang" ? <Piutang data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} /> : null}
+          {tab === "piutang" ? <Piutang data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} /> : null}
+          {tab === "pinjol" ? <Pinjol data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} /> : null}
           {tab === "target" ? <Target data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} /> : null}
           {tab === "otomatis" ? <Otomatis data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} emailSetupSiap={emailSetupSiap} /> : null}
           {tab === "impor" ? <Impor kirim={kirim} sibuk={sibuk} /> : null}

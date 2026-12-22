@@ -83,7 +83,7 @@ export function Dompet({ data, kirim, sibuk }: { data: DashboardData; kirim: Kir
         <article className="stat-kartu">
           <p className="stat-label">Utang aktif</p>
           <p className="angka">{rp(dompet.utang)}</p>
-          <p className="muted kecil">Total kewajiban</p>
+          <p className="muted kecil">Pinjol {rp(dompet.utangPinjol)} · lain {rp(dompet.utangLain)}</p>
         </article>
       </div>
 

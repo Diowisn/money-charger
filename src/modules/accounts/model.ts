@@ -11,6 +11,7 @@ export async function pastikanAkunDefault(userId: string): Promise<void> {
               COALESCE((SELECT NULLIF(nilai, '')::bigint FROM config WHERE user_id = $1 AND kunci = 'saldo_awal'), 0),
               1
        WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE user_id = $1)
+         AND EXISTS (SELECT 1 FROM plan_versions WHERE user_id = $1 AND status = 'aktif')
        ON CONFLICT DO NOTHING`,
       [userId],
     );

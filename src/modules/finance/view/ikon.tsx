@@ -50,6 +50,16 @@ export function IkonPiutang({ aktif }: { aktif: boolean }) {
   );
 }
 
+export function IkonPinjol({ aktif }: { aktif: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={aktif ? 2.4 : 1.8}>
+      <path d="M4 19h16M6 19V9l6-4 6 4v10" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9 19v-5h6v5M12 7v0" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="12" cy="11" r="1.2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function IkonTarget({ aktif }: { aktif: boolean }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={aktif ? 2.4 : 1.8}>

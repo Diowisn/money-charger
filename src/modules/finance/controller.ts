@@ -4,8 +4,10 @@ import { AksiError } from "@/lib/web-actions";
 import {
   batalkanDebtFinance,
   batalkanGoalFinance,
+  batalkanLoanFinance,
   batalkanTransaksiFinance,
   bayarDebtFinance,
+  bayarLoanFinance,
   kelolaPos,
   muatDashboard,
   nabungGoalFinance,
@@ -17,6 +19,7 @@ import {
   simpanSetupFinance,
   tambahDebtFinance,
   tambahGoalFinance,
+  tambahLoanFinance,
   tambahTransaksiFinance,
   ubahTransaksiFinance,
 } from "./model";
@@ -131,6 +134,33 @@ export async function postDebt(req: NextRequest) {
       return ok();
     }
     throw new AksiError("Aksi piutang/utang tidak dikenal.");
+  } catch (e) {
+    return galat(e);
+  }
+}
+
+export async function postLoan(req: NextRequest) {
+  const auth = await pemilikRequest(req);
+  if ("tolak" in auth) return auth.tolak;
+  const tolak = tolakPeran(auth, "kelola");
+  if (tolak) return tolak;
+  const userId = auth.userId;
+  try {
+    const body = await bacaBody(req);
+    const aksi = String(body.aksi ?? "");
+    if (aksi === "tambah") {
+      const hasil = await tambahLoanFinance(body as unknown as Parameters<typeof tambahLoanFinance>[0], userId);
+      return ok(hasil);
+    }
+    if (aksi === "bayar") {
+      const nominal = body.nominal === undefined || body.nominal === null || body.nominal === "" ? null : Number(body.nominal);
+      return ok(await bayarLoanFinance(Number(body.id), nominal, userId));
+    }
+    if (aksi === "batal") {
+      await batalkanLoanFinance(Number(body.id), userId);
+      return ok();
+    }
+    throw new AksiError("Aksi pinjol tidak dikenal.");
   } catch (e) {
     return galat(e);
   }

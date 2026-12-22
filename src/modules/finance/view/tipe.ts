@@ -32,6 +32,7 @@ export type Tab =
   | "dompet"
   | "keluarga"
   | "piutang"
+  | "pinjol"
   | "target"
   | "otomatis"
   | "impor"
