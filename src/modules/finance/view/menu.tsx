@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import {
-  IkonAsisten,
   IkonImpor,
   IkonLaporan,
   IkonOtomatis,
@@ -27,7 +26,6 @@ export const MENU_LAIN: [Tab, string, (p: { aktif: boolean }) => ReactElement][]
   ["otomatis", "Transaksi otomatis", IkonOtomatis],
   ["impor", "Impor mutasi CSV", IkonImpor],
   ["laporan", "Laporan", IkonLaporan],
-  ["asisten", "Asisten keuangan", IkonAsisten],
 ];
 
 export const MENU_SAMPING: [Tab, string, (p: { aktif: boolean }) => ReactElement][] = [

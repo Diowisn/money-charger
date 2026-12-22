@@ -154,7 +154,7 @@ code {
 /* ---------- Shell ---------- */
 .app {
   min-height: 100dvh;
-  padding: 0 40px 40px 292px;
+  padding: 28px 40px 40px 292px;
 }
 
 .sidebar {
@@ -1574,7 +1574,7 @@ label.cek > span { font-size: 0.72rem; }
   .dh-kartu, .dh-ringkas-item { border-radius: 16px; }
 }
 @media (max-width: 959px) {
-  .app { padding: 0 18px calc(84px + env(safe-area-inset-bottom)); }
+  .app { padding: 24px 18px calc(84px + env(safe-area-inset-bottom)); }
   .sidebar { display: none; }
   .app-main { max-width: none; }
   .bottom-nav { display: flex; }

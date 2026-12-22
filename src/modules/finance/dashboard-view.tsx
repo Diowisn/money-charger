@@ -32,7 +32,6 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
   const [sibuk, setSibuk] = useState(false);
   const [pesan, setPesan] = useState<Pesan | null>(null);
   const [statusLive, setStatusLive] = useState<StatusLive>("hidup");
-  const [terakhir, setTerakhir] = useState<number | null>(null);
   const [tema, setTema] = useState<Tema>("terang");
   const [nama, setNama] = useState(() => awal.profil?.nama?.trim() || awal.profil?.email.split("@")[0] || "");
   const [tipeCatat, setTipeCatat] = useState<"in" | "out">("out");
@@ -111,7 +110,6 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
         dataRef.current = j.data;
         setData(j.data);
       }
-      setTerakhir(Date.now());
       setStatusLive("hidup");
     } catch {
       if (urutan !== urutanRef.current) return;
@@ -262,14 +260,6 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
     }
   }
 
-  const jamTerakhir = terakhir
-    ? new Date(terakhir).toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-    : null;
-
   return (
     <div className="app">
       <aside className="sidebar">
@@ -381,7 +371,6 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
           {tab === "target" ? <Target data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} /> : null}
           {tab === "otomatis" ? <Otomatis data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} emailSetupSiap={emailSetupSiap} /> : null}
           {tab === "impor" ? <Impor kirim={kirim} sibuk={sibuk} /> : null}
-          {tab === "asisten" ? <Asisten data={data} kirim={kirim} sibuk={sibuk} /> : null}
           {tab === "lainnya" ? <Lainnya navigasi={navigasiKe} /> : null}
         </main>
 
@@ -457,16 +446,6 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
           })}
         </nav>
 
-        <footer className="kaki">
-        <span>
-          {statusLive === "hidup"
-            ? `Tersinkron otomatis${jamTerakhir ? ` · ${jamTerakhir}` : ""}`
-            : "Koneksi terputus · mencoba lagi..."}
-        </span>
-        <Tombol varian="tautan" onClick={() => void muatUlang(false)} disabled={sibuk}>
-          Muat ulang
-        </Tombol>
-        </footer>
       </div>
     </div>
   );

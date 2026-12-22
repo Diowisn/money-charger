@@ -1,44 +1,45 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Tombol } from "@/components/tombol";
 import type { DashboardData } from "@/lib/dashboard";
+import { Asisten } from "./tab-asisten";
 import { rp } from "./format";
 import type { Kirim } from "./tipe";
 
-function AnalisisAi({ data }: { data: DashboardData }) {
-  const [jawaban, setJawaban] = useState("");
+type CatatanAi = Record<string, string>;
+
+function CatatanKartu({ teks, sibuk }: { teks?: string; sibuk: boolean }) {
+  return <p className="muted kecil" aria-live="polite">{teks || (sibuk ? "AI memperbarui analisis…" : "Analisis AI belum tersedia.")}</p>;
+}
+
+function AnalisisAi({ data, children }: { data: DashboardData; children: (catatan: CatatanAi, sibuk: boolean) => ReactNode }) {
+  const [catatan, setCatatan] = useState<CatatanAi>({});
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState("");
   const [ulang, setUlang] = useState(0);
   const signature = useMemo(() => JSON.stringify({
-    hariIni: data.hariIni,
-    periode: data.periode,
-    ringkasan: data.ringkasan,
-    tren: data.tren,
-    sisaAman: data.sisaAman,
-    wawasan: data.wawasan,
-    perubahan: data.perubahanKategori,
-    digestAktif: data.pengaturan.digestAktif,
+    hariIni: data.hariIni, periode: data.periode, ringkasan: data.ringkasan,
+    tren: data.tren, sisaAman: data.sisaAman, wawasan: data.wawasan,
+    perubahan: data.perubahanKategori, digestAktif: data.pengaturan.digestAktif,
   }), [data]);
 
   useEffect(() => {
     let batal = false;
     const timer = window.setTimeout(async () => {
-      setJawaban("");
+      setCatatan({});
       setSibuk(true);
       setGalat("");
       try {
         const res = await fetch("/api/insight", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pertanyaan: "Analisis kondisi keuangan saat ini. Jelaskan temuan utama dari angka terbaru dan beri maksimal 3 langkah praktis." }),
+          body: JSON.stringify({ pertanyaan: "Kembalikan JSON valid saja, tanpa markdown, dengan kunci string: kesehatan, proyeksi, tabungan, peringatan, anomali, faktor, langganan, kategori. Isi tiap nilai 1 kalimat pendek yang khusus menjelaskan card terkait. Sebut hanya fakta yang didukung DATA; bila tidak ada temuan, tulis 'Belum ada data cukup untuk kesimpulan.' Jangan ulang angka card dan jangan memberi nasihat umum." }),
         });
         const hasil = (await res.json().catch(() => ({}))) as { ok?: boolean; jawaban?: string; error?: string };
-        if (res.status === 401) {
-          window.location.href = "/login";
-          return;
-        }
+        if (res.status === 401) { window.location.href = "/login"; return; }
         if (!res.ok || !hasil.ok || !hasil.jawaban) throw new Error(hasil.error ?? "Analisis AI gagal dimuat.");
-        if (!batal) setJawaban(hasil.jawaban);
+        const isi = JSON.parse(hasil.jawaban.replace(/^```(?:json)?\\s*|\\s*```$/g, "")) as unknown;
+        if (!isi || typeof isi !== "object" || Array.isArray(isi)) throw new Error("Format analisis AI tidak valid.");
+        if (!batal) setCatatan(Object.fromEntries(Object.entries(isi).filter(([, nilai]) => typeof nilai === "string")) as CatatanAi);
       } catch (error) {
         if (!batal) setGalat(error instanceof Error ? error.message : "Tidak bisa menghubungi server.");
       } finally {
@@ -48,16 +49,10 @@ function AnalisisAi({ data }: { data: DashboardData }) {
     return () => { batal = true; window.clearTimeout(timer); };
   }, [signature, ulang]);
 
-  return (
-    <section className="kartu cn-span">
-      <div className="baris-antara"><h2>Analisis AI langsung</h2><span className={`badge ${sibuk ? "" : galat ? "tipe-out" : "hijau"}`}>{sibuk ? "Memperbarui…" : galat ? "Perlu dicoba lagi" : "Data terbaru"}</span></div>
-      <p className="muted kecil">Ringkasan memakai transaksi, anggaran, saldo, tren, peringatan, langganan, dan perubahan kategori terbaru.</p>
-      {galat ? <p className="merah kecil">{galat}</p> : null}
-      {jawaban ? <p className="teks-baris">{jawaban}</p> : null}
-      {!jawaban && !galat ? <p className="muted kecil">AI sedang membaca data terbaru…</p> : null}
-      {galat ? <Tombol varian="sekunder" disabled={sibuk} onClick={() => setUlang((nilai) => nilai + 1)}>Coba lagi</Tombol> : null}
-    </section>
-  );
+  return <>
+    {galat ? <section className="kartu cn-span"><div className="baris-antara"><h2>Analisis AI</h2><Tombol varian="sekunder" disabled={sibuk} onClick={() => setUlang((nilai) => nilai + 1)}>Coba lagi</Tombol></div><p className="merah kecil">{galat}</p></section> : null}
+    {children(catatan, sibuk)}
+  </>;
 }
 
 export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Kirim; sibuk: boolean }) {
@@ -66,12 +61,13 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
 
   return (
     <div className="cn-halaman">
-      <AnalisisAi data={data} />
+      <AnalisisAi data={data}>{(catatan, aiSibuk) => <>
       <article className="saldo-kartu cn-span wawasan-hero">
         <div className="saldo-teks">
           <p className="saldo-label">Kesehatan finansial</p>
           <p className="saldo-angka">{w.label}</p>
           <p className="saldo-sub">Dihitung dari anggaran, tabungan, dana darurat, dan arus saldo.</p>
+          <CatatanKartu teks={catatan.kesehatan} sibuk={aiSibuk} />
         </div>
         <div
           className="skor-bulat terang"
@@ -91,6 +87,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
           <p className="stat-label">Proyeksi pengeluaran</p>
           <p className="angka">{rp(w.proyeksiPengeluaran)}</p>
           <p className="muted kecil">Kecepatan belanja sampai hari ini</p>
+          <CatatanKartu teks={catatan.proyeksi} sibuk={aiSibuk} />
         </article>
         <article className="stat-kartu">
           <p className="stat-label">Proyeksi saldo akhir</p>
@@ -101,6 +98,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
           <p className="stat-label">Rasio tabungan</p>
           <p className="angka">{Math.round(w.rasioTabungan * 100)}%</p>
           <p className="muted kecil">Bagian dari total rencana</p>
+          <CatatanKartu teks={catatan.tabungan} sibuk={aiSibuk} />
         </article>
       </div>
 
@@ -117,6 +115,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
           ))}
           {!w.peringatan.length ? <li className="muted kecil">Tidak ada peringatan penting saat ini.</li> : null}
         </ul>
+        <CatatanKartu teks={catatan.peringatan} sibuk={aiSibuk} />
       </section>
 
       <section className="kartu">
@@ -132,6 +131,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
           ))}
           {!w.anomali.length ? <li className="muted kecil">Belum ada anomali menonjol.</li> : null}
         </ul>
+        <CatatanKartu teks={catatan.anomali} sibuk={aiSibuk} />
       </section>
 
       <section className="kartu">
@@ -141,6 +141,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
             <li key={faktor}>{faktor}</li>
           ))}
         </ul>
+        <CatatanKartu teks={catatan.faktor} sibuk={aiSibuk} />
       </section>
 
       <section className="kartu">
@@ -163,6 +164,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
             <li className="muted kecil">Belum ada pola langganan bulanan yang terdeteksi.</li>
           ) : null}
         </ul>
+        <CatatanKartu teks={catatan.langganan} sibuk={aiSibuk} />
       </section>
 
       <section className="kartu">
@@ -198,7 +200,10 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
           ))}
           {!kategori.length ? <li className="muted kecil">Belum ada perubahan yang menonjol.</li> : null}
         </ul>
+        <CatatanKartu teks={catatan.kategori} sibuk={aiSibuk} />
       </section>
+      </>}</AnalisisAi>
+      <Asisten data={data} kirim={kirim} sibuk={sibuk} />
     </div>
   );
 }
