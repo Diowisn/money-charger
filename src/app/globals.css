@@ -1,15 +1,15 @@
 /* ============================================================
    Money-Charger — sistem tampilan
-   Palet: krem muda, hijau gelap, lime. Kartu putih ber-border.
+   Palet: teal gelap dan mint terang, dengan permukaan netral berkontras tinggi.
    ============================================================ */
 
 :root {
   --bg: #F0FDFA;
   --kartu: #ffffff;
   --teks: #0B3D3B;
-  --muted: #426b68;
-  --garis: #CFFAFE;
-  --hijau: #115E59;
+  --muted: #526f6d;
+  --garis: #d7eeeb;
+  --hijau: #0B3D3B;
   --hijau-2: #115E59;
   --lime: #14B8A6;
   --lime-2: #CFFAFE;
@@ -30,13 +30,13 @@
   --bg: #061b1c;
   --kartu: #0B3D3B;
   --teks: #F0FDFA;
-  --muted: #afd2ce;
-  --garis: #115E59;
+  --muted: #b6d1cf;
+  --garis: #1b615b;
   --hijau: #5EEAD4;
   --hijau-2: #5EEAD4;
   --lime: #14B8A6;
   --lime-2: #115E59;
-  --merah: #ff9a8c;
+  --merah: #ffaaa0;
   --merah-2: #452522;
   --lembut: #082927;
   --hero-bg: linear-gradient(160deg, #0B3D3B, #061b1c);
@@ -124,9 +124,8 @@ code {
 .tombol:active { transform: translateY(1px); }
 .tombol:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
 .tombol svg { width: 18px; height: 18px; }
-[data-theme="dark"] .tombol-utama { color: #10261d; }
 .tombol-utama { background: var(--hijau); color: #fff; }
-[data-theme="dark"] .tombol-utama { color: #10261d; background: var(--lime); }
+[data-theme="dark"] .tombol-utama { color: #0B3D3B; background: var(--hijau); }
 .tombol-sekunder {
   background: var(--kartu);
   border-color: var(--garis);
@@ -1569,7 +1568,7 @@ label.cek > span { font-size: 0.72rem; }
   .dh > .dh-kartu:nth-of-type(2), .dh > .dh-kartu:nth-of-type(3), .dh > .dh-kartu:nth-of-type(6), .dh > .dh-kartu:nth-of-type(7) { grid-column: span 1; }
 }
 @media (max-width: 959px) {
-  .dh { max-width: 680px; margin: 0 auto; }
+  .dh { width: 100%; max-width: none; margin: 0; }
   .dh-hero { border-radius: 18px; }
   .dh-kartu, .dh-ringkas-item { border-radius: 16px; }
 }
