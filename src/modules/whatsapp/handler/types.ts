@@ -3,9 +3,9 @@ import type { State } from "@/lib/types";
 
 export interface Deps {
   ai: import("@/lib/ai").AiClient | null;
-  /** Pembaca foto struk/transaksi (Groq vision); null bila GROQ_API_KEY kosong. */
+  /** Pembaca foto struk/transaksi (provider AI vision aktif); null bila tidak ada provider. */
   vision?: import("@/lib/ai-vision").VisionClient | null;
-  /** Asisten tanya-jawab riwayat keuangan; null bila GROQ_API_KEY kosong. */
+  /** Asisten tanya-jawab riwayat keuangan; null bila tidak ada provider AI aktif. */
   insight?: import("@/lib/insight").InsightClient | null;
   /** Mengunduh media WhatsApp (gambar) jadi base64 + mime type; null bila kredensial belum lengkap. */
   unduhMedia?: (mediaId: string) => Promise<{ base64: string; mimeType: string } | null>;

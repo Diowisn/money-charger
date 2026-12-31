@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { tolakJikaBelumLogin, userIdDariRequest } from "@/lib/auth";
-import { buatGroqVisionClient, validasiStruk } from "@/lib/ai-vision";
+import { buatVisionClient, validasiStruk } from "@/lib/ai-vision";
 import { wibDate } from "@/lib/parse/date";
 import { muatDashboard } from "@/modules/finance/model";
 
@@ -15,8 +15,8 @@ export async function POST(req: NextRequest) {
   if (tolak) return tolak;
   const userId = await userIdDariRequest(req);
   if (!userId) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
-  const vision = buatGroqVisionClient();
-  if (!vision) return Response.json({ ok: false, error: "Scan struk belum dikonfigurasi. Tambahkan GROQ_API_KEY." }, { status: 503 });
+  const vision = buatVisionClient();
+  if (!vision) return Response.json({ ok: false, error: "Scan struk belum dikonfigurasi. Tambahkan API key provider AI vision (mis. GROQ_API_KEY, GEMINI_API_KEY)." }, { status: 503 });
 
   try {
     const form = await req.formData();

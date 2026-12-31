@@ -14,9 +14,10 @@ Acuan: [PRD Money-Charger SaaS](./prd-catatan-keuangan-whatsapp.md) dan [SRS](./
 | `src/lib/engine.ts` | Mesin uang (fungsi murni): periode, jatah, Dana Darurat, Saldo, bonus, evaluasi |
 | `src/lib/parse/` | Parser nominal, tanggal, alias pos, perintah |
 | `src/lib/handler.ts` | Aturan domain pemrosesan pesan dan transaksi |
-| `src/lib/ai.ts` | Groq sebagai cadangan bahasa bebas, beserta validasi hasil AI |
-| `src/lib/ai-vision.ts` | Groq vision untuk membaca foto struk/transaksi, beserta validasi hasil |
-| `src/lib/insight.ts` | Konteks keuangan untuk asisten AI + klien Groq tanya jawab (web dan WhatsApp) |
+| `src/lib/ai-provider.ts` | Adapter multi-provider AI (Groq, OpenRouter, OpenAI, Anthropic, Gemini, DeepSeek, Mistral, xAI, Ollama) dengan fallback otomatis |
+| `src/lib/ai.ts` | Parsing pesan bebas via AI, beserta validasi hasil AI |
+| `src/lib/ai-vision.ts` | Membaca foto struk/transaksi via provider AI vision, beserta validasi hasil |
+| `src/lib/insight.ts` | Konteks keuangan untuk asisten AI + klien tanya jawab/usulan aksi (web dan WhatsApp) |
 | `src/lib/pg-repo.ts` | Akses Neon Postgres. `mem-repo.ts` adalah versi memori untuk tes |
 | `src/lib/inbound-queue.ts` | Antrean pesan masuk durable: idempoten, lease, retry, retensi |
 | `src/lib/outbox.ts` | Antrean balasan WhatsApp, retry backoff, dan pembersihan pesan lama |
@@ -68,23 +69,31 @@ Struktur ini **belum** menjadikan aplikasi multi-pelanggan: autentikasi, whiteli
 1. Daftar di neon.tech, buat project, aktifkan 2FA.
 2. Salin connection string yang **pooled** (host berisi `-pooler`) sebagai `DATABASE_URL`.
 
-### 2. Groq (AI cadangan)
+### 2. Provider AI (opsional, pilih satu atau lebih)
+Semua fitur AI (bahasa bebas, foto struk, tanya-jawab, usulan aksi) memakai adapter multi-provider di
+`src/lib/ai-provider.ts`. Cukup isi minimal satu API key; provider lain otomatis menjadi cadangan.
+
+Provider yang didukung: **Groq, OpenRouter, OpenAI, Anthropic Claude, Google Gemini, DeepSeek, Mistral,
+xAI, dan Ollama lokal**. Urutan dicoba mengikuti `AI_PROVIDERS` (atau `AI_PARSE_PROVIDERS`,
+`AI_VISION_PROVIDERS`, `AI_INSIGHT_PROVIDERS`, `AI_AKSI_PROVIDERS`), maksimal `AI_MAX_PROVIDERS` (default 3).
+Bila provider utama kena 429, 5xx, timeout, atau model tidak ada, sistem lanjut ke provider berikutnya.
+
+Contoh untuk Groq (default saat ini):
 1. Daftar di console.groq.com, aktifkan 2FA.
 2. **Nyalakan Zero Data Retention di pengaturan akun dulu**, baru buat API key.
 3. Model awal `openai/gpt-oss-20b`. Ganti lewat `GROQ_MODEL` bila akurasinya kurang.
-4. Bot tetap jalan tanpa Groq (`GROQ_API_KEY` kosong): kalimat bebas dibalas permintaan format kaku.
-5. Key Groq yang sama juga dipakai untuk membaca **foto struk/screenshot transaksi** yang dikirim ke bot
-   (model vision diatur lewat `GROQ_VISION_MODEL`, default `qwen/qwen3.8-27b`; Llama 4 Scout tidak tersedia
-   di akun Groq gratis saat uji).
-   Tanpa `GROQ_API_KEY`, foto dibalas permintaan catat manual seperti pesan teks lainnya.
-6. Isi pesan bebas dikirim ke Groq hanya bila AI aktif. Ketik `ai off` untuk mencabut izin, `ai on` untuk
+4. Bot tetap jalan tanpa API key: kalimat bebas dibalas permintaan format kaku dan foto dibalas permintaan catat manual.
+5. Foto struk/screenshot transaksi dibaca model vision (`GROQ_VISION_MODEL`, default `qwen/qwen3.8-27b`).
+6. Isi pesan bebas dikirim ke provider AI hanya bila AI aktif. Ketik `ai off` untuk mencabut izin, `ai on` untuk
    mengaktifkan lagi. Dengan `ai konfirmasi on` (bawaan), hasil AI ditampilkan sebagai pratinjau dan baru
    dicatat setelah balasan `ya`; `ai konfirmasi off` mengembalikan pencatatan langsung.
-7. Tab **Asisten** di dashboard memakai key yang sama untuk tanya jawab keuangan (`GROQ_INSIGHT_MODEL`,
-    default mengikuti `GROQ_MODEL`). AI hanya menerima ringkasan agregat dashboard, bukan nomor telepon atau data mentah.
+7. Tab **Asisten** di dashboard dan `tanya` di WhatsApp memakai provider AI untuk tanya jawab keuangan.
+   AI hanya menerima ringkasan agregat dashboard, bukan nomor telepon atau data mentah.
 8. Di WhatsApp, aktifkan AI dengan `ai on`, lalu tanyakan `tanya berapa pengeluaran makan 3 bulan terakhir`.
-   Perintah memakai agregat dashboard + riwayat, tidak mengubah transaksi, dan dibatasi 20 pertanyaan/jam per nomor.
+   Perintah memakai agregat dashboard + riwayat dan dibatasi 20 pertanyaan/jam per nomor.
    `ai off` mencabut izin AI untuk pertanyaan maupun kalimat bebas.
+9. Usulan aksi keuangan dari AI tetap wajib disetujui pengguna (`ya`/`batal` di WhatsApp atau tombol
+   Setujui/Tolak di web) dan divalidasi ulang di server sebelum dijalankan.
 
 ### 3. Meta WhatsApp Cloud API
 1. Buat aplikasi Meta dengan use case **Connect with customers through WhatsApp** dan buka **Langkah 1. Cobalah**.
@@ -100,7 +109,7 @@ Untuk percobaan lokal, isi variabel WhatsApp berikut sesuai API Setup Meta: `WA_
 
 ```bash
 npm install
-npm run db:setup     # memastikan skema, mencatat baseline v1-v7, seed default, dan whitelist nomor
+npm run db:setup     # memastikan skema, mencatat baseline v1-v13, seed default, dan whitelist nomor
 npm run lint
 npm run typecheck
 npm test

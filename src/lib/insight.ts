@@ -3,6 +3,7 @@
  * kondisi keuangan pengguna memakai ringkasan dashboard yang sudah dihitung
  * engine. AI tidak menghitung nominal sendiri dan tidak menerima nomor telepon.
  */
+import { adaProviderAi, panggilAi, parseJsonAi } from "./ai-provider";
 import type { DashboardData } from "./dashboard";
 import { nominalKeluar } from "./engine";
 import { diffDays } from "./parse/date";
@@ -278,84 +279,65 @@ Aturan wajib:
 - Mencatat gaji tidak tersedia lewat aksi AI; arahkan pengguna memakai perintah "gaji masuk ...".`;
 
 function parseJsonAksi(teks: string): UsulanAksiMentah | null {
-  try {
-    const bersih = teks.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-    const data = JSON.parse(bersih) as { jawaban?: unknown; aksi?: unknown };
-    if (typeof data.jawaban !== "string" || !data.jawaban.trim()) return null;
-    const aksi = Array.isArray(data.aksi)
-      ? data.aksi
-      : data.aksi === undefined || data.aksi === null
-        ? []
-        : [data.aksi];
-    return { jawaban: data.jawaban.trim().slice(0, 4000), aksi };
-  } catch {
-    return null;
-  }
+  const data = parseJsonAi(teks) as { jawaban?: unknown; aksi?: unknown } | null;
+  if (!data || typeof data !== "object") return null;
+  if (typeof data.jawaban !== "string" || !data.jawaban.trim()) return null;
+  const aksi = Array.isArray(data.aksi)
+    ? data.aksi
+    : data.aksi === undefined || data.aksi === null
+      ? []
+      : [data.aksi];
+  return { jawaban: data.jawaban.trim().slice(0, 4000), aksi };
 }
 
-export function buatGroqInsightClient(env: NodeJS.ProcessEnv = process.env): InsightClient | null {
-  const key = env.GROQ_API_KEY;
-  if (!key) return null;
-  const model = env.GROQ_INSIGHT_MODEL || env.GROQ_MODEL || "openai/gpt-oss-20b";
-
-  async function sekali(
-    pertanyaan: string,
-    konteks: string,
-    mode: "tanya" | "aksi" = "tanya",
-  ): Promise<string | null | "ulang"> {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 25_000);
-    try {
-      const body: Record<string, unknown> = {
-        model,
-        temperature: mode === "aksi" ? 0.2 : 0.3,
-        // gpt-oss memakai token "reasoning" di dalam max_tokens; beri ruang cukup
-        // agar jawaban/JSON tidak terpotong.
-        max_tokens: mode === "aksi" ? 2000 : 1200,
-        messages: [
-          { role: "system", content: mode === "aksi" ? SISTEM_AKSI : SISTEM },
-          {
-            role: "user",
-            content: mode === "aksi"
-              ? `DATA:\n${konteks}\n\nPERMINTAAN: ${pertanyaan}`
-              : `DATA:\n${konteks}\n\nPERTANYAAN: ${pertanyaan}`,
-          },
-        ],
-      };
-      if (/gpt-oss/i.test(model)) body.reasoning_effort = "low";
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        signal: ctrl.signal,
-        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-        body: JSON.stringify(body),
-      });
-      if (res.status === 429) return null;
-      if (res.status >= 500) return "ulang";
-      if (!res.ok) return null;
-      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      const isi = data.choices?.[0]?.message?.content?.trim();
-      return isi ? isi.slice(0, 4000) : null;
-    } catch (e) {
-      return (e as Error).name === "AbortError" ? "ulang" : null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
+export function buatInsightClient(env: NodeJS.ProcessEnv = process.env): InsightClient | null {
+  if (!adaProviderAi(env, "insight") && !adaProviderAi(env, "aksi")) return null;
   return {
     async tanya(pertanyaan, konteks) {
       void catatPemakaian("ai_insight");
-      const r = await sekali(pertanyaan, konteks);
-      if (r !== "ulang") return r;
-      const r2 = await sekali(pertanyaan, konteks);
-      return r2 === "ulang" ? null : r2;
+      const hasil = await panggilAi(
+        {
+          task: "insight",
+          temperature: 0.3,
+          // gpt-oss memakai token "reasoning" di dalam max_tokens; beri ruang cukup
+          // agar jawaban/JSON tidak terpotong.
+          maxTokens: 1200,
+          reasoningLow: true,
+          timeoutMs: 25_000,
+          messages: [
+            { role: "system", content: SISTEM },
+            { role: "user", content: `DATA:\n${konteks}\n\nPERTANYAAN: ${pertanyaan}` },
+          ],
+        },
+        env,
+      );
+      const isi = hasil?.text.trim();
+      return isi ? isi.slice(0, 4000) : null;
     },
     async usul(pertanyaan, konteks) {
       void catatPemakaian("ai_insight");
-      let r = await sekali(pertanyaan, konteks, "aksi");
-      if (r === "ulang") r = await sekali(pertanyaan, konteks, "aksi");
-      if (!r || r === "ulang") return null;
-      return parseJsonAksi(r);
+      const hasil = await panggilAi(
+        {
+          task: "aksi",
+          json: true,
+          temperature: 0.2,
+          maxTokens: 2000,
+          reasoningLow: true,
+          timeoutMs: 25_000,
+          messages: [
+            { role: "system", content: SISTEM_AKSI },
+            { role: "user", content: `DATA:\n${konteks}\n\nPERMINTAAN: ${pertanyaan}` },
+          ],
+        },
+        env,
+      );
+      if (!hasil) return null;
+      return parseJsonAksi(hasil.text);
     },
   };
+}
+
+/** Alias lama; kini memakai semua provider yang dikonfigurasi. */
+export function buatGroqInsightClient(env: NodeJS.ProcessEnv = process.env): InsightClient | null {
+  return buatInsightClient(env);
 }

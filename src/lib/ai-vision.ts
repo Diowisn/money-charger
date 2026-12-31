@@ -3,6 +3,7 @@
  * Mirip ai.ts, tetapi sumbernya gambar, bukan teks, sehingga validasi "amount_text harus
  * muncul persis di pesan" tidak berlaku. Nominal tetap dihitung oleh parseAmount, bukan AI.
  */
+import { adaProviderAi, panggilAi, parseJsonAi } from "./ai-provider";
 import { parseAmount } from "./parse/amount";
 import { extractDate } from "./parse/date";
 import { catatPemakaian } from "./usage";
@@ -141,62 +142,40 @@ Balas HANYA dengan satu objek JSON berisi kunci:
 - "label": keterangan singkat bila "toko" tidak ada, atau null
 Jika nominal total tidak terlihat jelas, intent harus "tidak_jelas".`;
 
-export function buatGroqVisionClient(env: NodeJS.ProcessEnv = process.env): VisionClient | null {
-  const key = env.GROQ_API_KEY;
-  if (!key) return null;
-  const model = env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
-
-  async function sekali(
-    b64: string,
-    mime: string,
-    nama: string[],
-    caption?: string,
-  ): Promise<StrukRaw | null | "ulang"> {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 25_000);
-    try {
-      const teksUser = `Daftar sub_pos: ${JSON.stringify(nama)}${caption ? `\nCatatan dari pengguna: ${JSON.stringify(caption)}` : ""}`;
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        signal: ctrl.signal,
-        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model,
+export function buatVisionClient(env: NodeJS.ProcessEnv = process.env): VisionClient | null {
+  if (!adaProviderAi(env, "vision")) return null;
+  return {
+    async parseReceipt(imageBase64, mimeType, namaSubPos, caption) {
+      void catatPemakaian("ai_vision");
+      const teksUser = `Daftar sub_pos: ${JSON.stringify(namaSubPos)}${caption ? `\nCatatan dari pengguna: ${JSON.stringify(caption)}` : ""}`;
+      const hasil = await panggilAi(
+        {
+          task: "vision",
+          json: true,
           temperature: 0,
-          response_format: { type: "json_object" },
+          maxTokens: 1200,
+          timeoutMs: 25_000,
           messages: [
             { role: "system", content: SISTEM_STRUK },
             {
               role: "user",
               content: [
                 { type: "text", text: teksUser },
-                { type: "image_url", image_url: { url: `data:${mime};base64,${b64}` } },
+                { type: "image", mimeType, base64: imageBase64 },
               ],
             },
           ],
-        }),
-      });
-      if (res.status === 429) return null; // kuota habis
-      if (res.status >= 500) return "ulang";
-      if (!res.ok) return null;
-      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      const isi = data.choices?.[0]?.message?.content;
-      if (!isi) return null;
-      return JSON.parse(isi) as StrukRaw;
-    } catch (e) {
-      return (e as Error).name === "AbortError" ? "ulang" : null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  return {
-    async parseReceipt(imageBase64, mimeType, namaSubPos, caption) {
-      void catatPemakaian("ai_vision");
-      const r = await sekali(imageBase64, mimeType, namaSubPos, caption);
-      if (r !== "ulang") return r;
-      const r2 = await sekali(imageBase64, mimeType, namaSubPos, caption); // maksimal 1 percobaan ulang
-      return r2 === "ulang" ? null : r2;
+        },
+        env,
+      );
+      if (!hasil) return null;
+      const data = parseJsonAi(hasil.text);
+      return data && typeof data === "object" && !Array.isArray(data) ? (data as StrukRaw) : null;
     },
   };
+}
+
+/** Alias lama; kini memakai semua provider vision yang dikonfigurasi. */
+export function buatGroqVisionClient(env: NodeJS.ProcessEnv = process.env): VisionClient | null {
+  return buatVisionClient(env);
 }

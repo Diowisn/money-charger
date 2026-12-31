@@ -1,7 +1,7 @@
 import { jalankanAksiAi, susunKonteksAksi, USULAN_MS, validasiUsulanAi, type AksiAi } from "@/lib/ai-actions";
 import { catatAudit } from "@/lib/audit";
 import { bangunDashboard } from "@/lib/dashboard";
-import { buatGroqInsightClient, susunKonteksInsight, susunKonteksRiwayat, validasiPertanyaan } from "@/lib/insight";
+import { buatInsightClient, susunKonteksInsight, susunKonteksRiwayat, validasiPertanyaan } from "@/lib/insight";
 import { bangunLaporan, periodeLaporanTerakhir, teksLaporan } from "@/lib/laporan";
 import { wibDate } from "@/lib/parse/date";
 import { getPool, PgRepo } from "@/lib/pg-repo";
@@ -45,9 +45,9 @@ export async function tanyaInsight(
   const v = validasiPertanyaan(input);
   if (!v.ok) throw new AksiError(v.error);
 
-  const client = buatGroqInsightClient();
+  const client = buatInsightClient();
   if (!client) {
-    throw new AksiError("Asisten AI belum aktif. Isi GROQ_API_KEY untuk memakai fitur ini.");
+    throw new AksiError("Asisten AI belum aktif. Isi API key provider AI (mis. GROQ_API_KEY, OPENROUTER_API_KEY, GEMINI_API_KEY).");
   }
 
   const repo = new PgRepo(undefined, undefined, userId);
@@ -170,7 +170,7 @@ async function nomorPemilik(): Promise<string | null> {
 
 /** Review bulanan otomatis, opt-in, dikirim ke outbox WhatsApp pemilik. */
 export async function prosesReviewBulanan(hariIni = wibDate(Date.now())): Promise<{ terkirim: number; dilewati: number; gagal: number }> {
-  const client = buatGroqInsightClient();
+  const client = buatInsightClient();
   if (!client) return { terkirim: 0, dilewati: 0, gagal: 0 };
   const nomor = await nomorPemilik();
   if (!nomor) return { terkirim: 0, dilewati: 0, gagal: 0 };

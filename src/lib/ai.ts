@@ -2,6 +2,7 @@
  * AI cadangan (Groq, SRS 7). AI hanya mengubah bahasa bebas jadi data terstruktur.
  * Nominal TIDAK dihitung AI: AI mengembalikan potongan teks, lalu parseAmount yang menghitung.
  */
+import { adaProviderAi, panggilAi, parseJsonAi } from "./ai-provider";
 import { parseAmount } from "./parse/amount";
 import { extractDate } from "./parse/date";
 import { catatPemakaian } from "./usage";
@@ -86,58 +87,38 @@ Contoh arah uang:
 - "bonus 200rb" -> intent "bonus".
 Jangan menebak nominal. Jika nominal tidak ada di pesan, intent = "tidak_jelas".`;
 
-export function buatGroqClient(env: NodeJS.ProcessEnv = process.env): AiClient | null {
-  const key = env.GROQ_API_KEY;
-  if (!key) return null;
-  const model = env.GROQ_MODEL || "openai/gpt-oss-20b";
-  const models = [model, ...(env.GROQ_FALLBACK_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean)]
-    .filter((m, i, a) => a.indexOf(m) === i);
-
-  async function sekali(modelAktif: string, pesan: string, nama: string[]): Promise<AiRaw | null | "ulang" | "model_tidak_ada"> {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20_000);
-    try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        signal: ctrl.signal,
-        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model: modelAktif,
-          temperature: 0,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: SISTEM },
-            { role: "user", content: `Daftar sub_pos: ${JSON.stringify(nama)}\nPesan: ${JSON.stringify(pesan)}` },
-          ],
-        }),
-      });
-      if (res.status === 429) return null; // kuota habis tidak dibantu model Groq lain
-      if (res.status === 404) return "model_tidak_ada";
-      if (res.status >= 500) return "ulang";
-      if (!res.ok) return null;
-      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      const isi = data.choices?.[0]?.message?.content;
-      if (!isi) return null;
-      return JSON.parse(isi) as AiRaw;
-    } catch (e) {
-      return (e as Error).name === "AbortError" ? "ulang" : null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
+/**
+ * Membuat client parsing teks bebas dari provider AI mana pun yang aktif
+ * (Groq, OpenRouter, OpenAI, Gemini, Anthropic, DeepSeek, Mistral, xAI, Ollama).
+ */
+export function buatAiClient(env: NodeJS.ProcessEnv = process.env): AiClient | null {
+  if (!adaProviderAi(env, "parse")) return null;
   return {
     async parse(pesan, nama) {
       // Hanya teks pesan dan nama sub-pos yang dikirim; tidak ada nomor telepon (FR-74).
       void catatPemakaian("ai_parse");
-      for (const modelAktif of models) {
-        let r = await sekali(modelAktif, pesan, nama);
-        if (r === "model_tidak_ada") continue;
-        if (r === "ulang") r = await sekali(modelAktif, pesan, nama);
-        if (r === "ulang" || r === "model_tidak_ada") continue;
-        return r;
-      }
-      return null;
+      const hasil = await panggilAi(
+        {
+          task: "parse",
+          json: true,
+          temperature: 0,
+          maxTokens: 512,
+          timeoutMs: 20_000,
+          messages: [
+            { role: "system", content: SISTEM },
+            { role: "user", content: `Daftar sub_pos: ${JSON.stringify(nama)}\nPesan: ${JSON.stringify(pesan)}` },
+          ],
+        },
+        env,
+      );
+      if (!hasil) return null;
+      const data = parseJsonAi(hasil.text);
+      return data && typeof data === "object" && !Array.isArray(data) ? (data as AiRaw) : null;
     },
   };
+}
+
+/** Alias lama; kini memakai semua provider yang dikonfigurasi. */
+export function buatGroqClient(env: NodeJS.ProcessEnv = process.env): AiClient | null {
+  return buatAiClient(env);
 }

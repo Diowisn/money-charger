@@ -238,7 +238,7 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
             Bersihkan percakapan
           </Tombol>
         ) : (
-          <p className="muted kecil">Butuh GROQ_API_KEY agar asisten aktif.</p>
+          <p className="muted kecil">Butuh API key AI (Groq, OpenRouter, Gemini, OpenAI, dll) agar asisten aktif.</p>
         )}
       </section>
 
