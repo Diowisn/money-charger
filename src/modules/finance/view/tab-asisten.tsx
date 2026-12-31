@@ -60,10 +60,11 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
   const [teks, setTeks] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
-  const ujung = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    ujung.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const chat = chatRef.current;
+    if (chat) chat.scrollTo({ top: chat.scrollHeight, behavior: "smooth" });
   }, [riwayat, sibuk, usulan]);
 
   useEffect(() => {
@@ -181,7 +182,7 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
           </div>
         ) : null}
 
-        <div className="chat" aria-live="polite">
+        <div ref={chatRef} className="chat" aria-live="polite">
           {riwayat.map((m, i) => (
             <div key={i} className={`chat-pesan ${m.peran}`}>
               {m.peran === "ai" ? <JawabanRapi teks={m.teks} /> : m.teks}
@@ -209,7 +210,6 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
             </div>
           ))}
           {sibuk ? <div className="chat-pesan ai muted">Sedang membaca data...</div> : null}
-          <div ref={ujung} />
         </div>
 
         {galat ? <p className="merah kecil">{galat}</p> : null}
