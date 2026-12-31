@@ -317,7 +317,12 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
             simpan={() => void simpanHasilScan()}
           />
         ) : null}
-        {scanSibuk ? <div className="toast" role="status">Membaca struk…</div> : null}
+        {scanSibuk ? (
+          <div className="toast proses" role="status" aria-live="polite" aria-busy="true">
+            <span className="toast-ikon toast-spinner" aria-hidden="true" />
+            <span className="toast-teks">Memindai dan memvalidasi struk…</span>
+          </div>
+        ) : null}
         {konfirmasi ? <KonfirmasiDialog konfirmasi={konfirmasi} setKonfirmasi={setKonfirmasi} /> : null}
         {detailTx ? (
           <DetailDialog

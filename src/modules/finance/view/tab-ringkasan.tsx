@@ -4,7 +4,7 @@ import { BULAN_PENDEK, labelBulan, mundurBulan, rp, tanggalPendek } from "./form
 import { IkonKeluar, IkonMasuk, IkonRekap, IkonTarget, IkonTransaksi } from "./ikon";
 import type { Tab } from "./tipe";
 
-const WARNA_DONUT = ["#173e35", "#b9f27c", "#8fae9a", "#d7e7c4", "#e8f0dd"];
+const WARNA_DONUT = ["#E67E2E", "#7958D6", "#D8B52A", "#347FE0", "#D64B87"];
 
 function persen(sekarang: number, sebelumnya: number): number | null {
   if (sebelumnya <= 0) return null;
@@ -34,8 +34,22 @@ export function Ringkasan({
 }) {
   const r = data.ringkasan;
   const [rentang, setRentang] = useState(6);
-  const [tahun, bulan] = data.hariIni.split("-").map(Number);
+  const [bulanAktif, setBulanAktif] = useState(data.hariIni.slice(0, 7));
+  const [tahun, bulan] = bulanAktif.split("-").map(Number);
   const bulanLalu = mundurBulan(tahun, bulan, 1);
+  const txBulanAktif = data.transaksi.filter((t) => t.status === "berlaku" && t.tanggal.startsWith(bulanAktif));
+  const masukAktif = txBulanAktif.filter((t) => t.tipe === "in" || t.tipe === "gaji" || t.tipe === "bonus").reduce((s, t) => s + t.nominal, 0);
+  const keluarAktif = txBulanAktif.filter((t) => t.tipe === "out").reduce((s, t) => s + t.nominal + t.biayaAdmin, 0);
+  const totalBudget = data.grup.reduce((s, g) => s + g.jatah, 0);
+  const totalBudgetTerpakai = data.grup.reduce((s, g) => s + g.terpakai, 0);
+  const sisaBudget = Math.max(0, totalBudget - totalBudgetTerpakai);
+  const txTampil = txBulanAktif.slice(0, 4);
+
+  function geserBulan(arah: -1 | 1) {
+    const [y, m] = bulanAktif.split("-").map(Number);
+    const berikut = new Date(Date.UTC(y, m - 1 + arah, 1));
+    setBulanAktif(`${berikut.getUTCFullYear()}-${String(berikut.getUTCMonth() + 1).padStart(2, "0")}`);
+  }
 
   const txBulanLalu = useMemo(
     () => data.transaksi.filter((t) => t.status === "berlaku" && t.tanggal.startsWith(bulanLalu)),
@@ -65,7 +79,7 @@ export function Ringkasan({
 
   const kategori = useMemo(() => {
     const dasar = data.grup
-      .map((g) => ({ nama: g.nama, total: g.terpakai }))
+      .flatMap((g) => g.pos.map((p) => ({ nama: p.nama, total: p.terpakai })))
       .filter((k) => k.total > 0)
       .sort((a, b) => b.total - a.total);
     const total = dasar.reduce((s, k) => s + k.total, 0);
@@ -87,7 +101,6 @@ export function Ringkasan({
   }, [kategori]);
 
   const goals = data.goals.filter((g) => g.status === "aktif").slice(0, 3);
-  const terbaru = data.transaksi.slice(0, 5);
   const limit = data.sisaAman;
   const persenLimit = limit && limit.perHari > 0 ? Math.min(100, Math.round((limit.rataHarian / limit.perHari) * 100)) : 0;
 
@@ -114,38 +127,48 @@ export function Ringkasan({
 
   return (
     <div className="dh">
-      <section className="dh-hero">
-        <div className="dh-hero-top">
-          <span className="dh-logo">
-            <img src="/icon-192.png" alt="" width={26} height={26} />
-          </span>
-          <span className="dh-signal" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4 12a11 11 0 0 1 16 0" />
-              <path d="M7.5 15.5a6.5 6.5 0 0 1 9 0" />
-              <circle cx="12" cy="19" r="1" fill="currentColor" />
-            </svg>
-          </span>
+      <header className="dh-header">
+        <h1>Halo, {nama.trim().split(/\\s+/)[0] || "ini"} ringkasan keuanganmu</h1>
+        <div className="dh-bulan">
+          <button type="button" aria-label="Bulan sebelumnya" onClick={() => geserBulan(-1)}>‹</button>
+          <b>{labelBulan(`${bulanAktif}-01`)}</b>
+          <button type="button" aria-label="Bulan berikutnya" onClick={() => geserBulan(1)} disabled={bulanAktif >= data.hariIni.slice(0, 7)}>›</button>
         </div>
-        <p className="dh-nama">{nama || "Money-Charger"}</p>
-        <div className="dh-hero-bawah">
-          <div>
-            <p className="dh-label">Uang tersedia</p>
-            <p className="dh-saldo">{rp(r.uangTersedia)}</p>
-            <p className="dh-sub">Saldo {rp(r.saldo)} + sisa jatah periode ini</p>
-          </div>
-          <div className="dh-mini">
-            <div>
-              <span>Sisa/hari</span>
-              <b>{rp(limit?.perHari ?? 0)}</b>
-            </div>
-            <div>
-              <span>Hari</span>
-              <b>{limit?.hariTersisa ?? 0}</b>
-            </div>
-          </div>
+      </header>
+
+      <section className="dh-hero">
+        <p className="dh-label">Total saldo (semua waktu)</p>
+        <p className="dh-saldo">{rp(r.saldo)}</p>
+        <div className="dh-hero-ringkas">
+          <div><span>Pemasukan</span><b>{rp(masukAktif)}</b><small>{labelBulan(`${bulanAktif}-01`)}</small></div>
+          <div><span>Pengeluaran</span><b>{rp(keluarAktif)}</b><small>{labelBulan(`${bulanAktif}-01`)}</small></div>
+          <div><span>Sisa budget</span><b>{totalBudget ? rp(sisaBudget) : "—"}</b><small>{totalBudget ? "periode aktif" : "belum ada budget"}</small></div>
         </div>
       </section>
+
+      <div className="dh-preview-grid">
+        <section className="dh-preview-section">
+          <div className="dh-head"><h2>Transaksi terakhir</h2><button type="button" className="dh-tautan" onClick={() => navigasi("riwayat")}>Lihat semua</button></div>
+          <div className="dh-preview-card">
+            {txTampil.length ? <ul className="dh-tabel">
+              {txTampil.map((t) => {
+                const keluar = t.tipe === "out";
+                const judul = t.subPost ?? t.label ?? "Tanpa pos";
+                return <li key={t.id} onClick={() => navigasi("riwayat")} role="button" tabIndex={0}>
+                  <div className="dh-tx"><span className={keluar ? "dh-avatar" : "dh-avatar masuk"}>{(judul.trim().charAt(0) || "?").toUpperCase()}</span><div><b>{judul}</b><p>{tanggalPendek(t.tanggal)}</p></div></div>
+                  <div className="dh-tx-nilai"><b className={keluar ? "keluar" : "masuk"}>{keluar ? "−" : "+"} {rp(keluar ? t.nominal + t.biayaAdmin : t.nominal)}</b></div>
+                </li>;
+              })}
+            </ul> : <div className="dh-empty"><span aria-hidden="true">▤</span><b>Belum ada transaksi</b><p>Catat pemasukan atau pengeluaran pertamamu.</p><button type="button" onClick={() => catat("out")}>+ Tambah transaksi</button></div>}
+          </div>
+        </section>
+        <section className="dh-preview-section">
+          <div className="dh-head"><h2>Budget {labelBulan(`${bulanAktif}-01`)}</h2><button type="button" className="dh-tautan" onClick={() => navigasi("rencana")}>Kelola</button></div>
+          <div className="dh-preview-card">
+            {totalBudget ? <div className="dh-budget-list">{data.grup.map((g) => <div key={g.id}><div><b>{g.nama}</b><span>{rp(Math.max(0, g.jatah - g.terpakai))} tersisa</span></div><div className="dh-bar"><span style={{ width: `${Math.min(100, g.jatah ? Math.round((g.terpakai / g.jatah) * 100) : 0)}%` }} /></div></div>)}</div> : <div className="dh-empty"><span aria-hidden="true">▣</span><b>Belum ada budget</b><p>Tetapkan batas per kategori agar pengeluaran lebih terkendali.</p><button type="button" onClick={() => navigasi("rencana")}>+ Buat budget</button></div>}
+          </div>
+        </section>
+      </div>
 
       <div className="dh-aksi">
         <button type="button" onClick={() => catat("in")}>
@@ -277,7 +300,7 @@ export function Ringkasan({
           <span className="dh-pilih statis">Bulan ini</span>
         </div>
         <div className="dh-donut">
-          <div className="dh-donut-cincin" style={{ background: kategori.total > 0 ? `conic-gradient(${donut})` : "#e8f0dd" }}>
+          <div className="dh-donut-cincin" style={{ background: kategori.total > 0 ? `conic-gradient(${donut})` : "var(--lembut)" }}>
             <div>
               <span>Total pengeluaran</span>
               <b>{rp(kategori.total)}</b>
@@ -295,43 +318,6 @@ export function Ringkasan({
             </li>
           ))}
           {!kategori.items.length ? <li className="dh-sub">Belum ada pengeluaran bulan ini.</li> : null}
-        </ul>
-      </section>
-
-      <section className="dh-kartu">
-        <div className="dh-head">
-          <h2>Transaksi terakhir</h2>
-          <button type="button" className="dh-tautan" onClick={() => navigasi("riwayat")}>Semua</button>
-        </div>
-        <div className="dh-tabel-head">
-          <span>Transaksi</span>
-          <span>Tanggal</span>
-          <span className="kanan">Nominal</span>
-        </div>
-        <ul className="dh-tabel">
-          {terbaru.map((t) => {
-            const keluar = t.tipe === "out";
-            const judul = t.subPost ?? t.label ?? "Tanpa pos";
-            return (
-              <li key={t.id} onClick={() => navigasi("riwayat")} role="button" tabIndex={0}>
-                <div className="dh-tx">
-                  <span className={keluar ? "dh-avatar" : "dh-avatar masuk"}>{(judul.trim().charAt(0) || "?").toUpperCase()}</span>
-                  <div>
-                    <b>{judul}</b>
-                    <p>{t.tags.length ? `#${t.tags[0]}` : keluar ? "Pengeluaran" : "Pemasukan"}</p>
-                  </div>
-                </div>
-                <span className="dh-tx-tanggal">{tanggalPendek(t.tanggal)}</span>
-                <div className="dh-tx-nilai">
-                  <b className={keluar ? "keluar" : "masuk"}>{keluar ? "−" : "+"} {rp(keluar ? t.nominal + t.biayaAdmin : t.nominal)}</b>
-                  <span className={`dh-status ${t.status === "batal" ? "pending" : "selesai"}`}>
-                    {t.status === "batal" ? "Batal" : "Selesai"}
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-          {!terbaru.length ? <li className="dh-sub">Belum ada transaksi.</li> : null}
         </ul>
       </section>
 
@@ -359,10 +345,6 @@ export function Ringkasan({
         </ul>
       </section>
 
-      <footer className="dh-kaki">
-        <p>© 2026 Money-Charger</p>
-        <p className="dh-sub">Pencatatan keuangan pribadi · tersinkron otomatis</p>
-      </footer>
     </div>
   );
 }

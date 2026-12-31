@@ -48,6 +48,14 @@ export function Pos({
   const totalJatah = posAktif.reduce((s, p) => s + p.jatahRencana, 0);
   const totalTerpakai = posAktif.reduce((s, p) => s + p.terpakai, 0);
   const totalSisa = Math.max(0, totalJatah - totalTerpakai);
+  const warnaGrup = ["#E67E2E", "#7958D6", "#D8B52A", "#347FE0", "#D64B87"];
+  const posTerpakai = data.grup.flatMap((g) => g.pos.map((p) => ({ id: p.id, nama: p.nama, terpakai: p.terpakai }))).filter((p) => p.terpakai > 0);
+  const irisan = posTerpakai.reduce<{ stop: number; css: string[] }>((hasil, pos, i) => {
+    const akhir = hasil.stop + (pos.terpakai / Math.max(1, totalTerpakai)) * 360;
+    hasil.css.push(`${warnaGrup[i % warnaGrup.length]} ${hasil.stop}deg ${akhir}deg`);
+    hasil.stop = akhir;
+    return hasil;
+  }, { stop: 0, css: [] }).css.join(", ");
 
   async function tambah() {
     const ok = await kirim("/api/pos", "POST", {
@@ -123,6 +131,29 @@ export function Pos({
           <p className="muted kecil">Belum terpakai</p>
         </article>
       </div>
+
+      <section className="kartu cn-span pos-pemakaian">
+        <div className="baris-antara">
+          <div><h2>Pemakaian per grup</h2><p className="muted kecil">Sebaran pengeluaran dari jatah periode ini</p></div>
+          <span className="badge">{rp(totalTerpakai)} terpakai</span>
+        </div>
+        {posTerpakai.length ? (
+          <div className="pos-chart-wrap">
+            <div className="pos-donut" style={{ background: `conic-gradient(${irisan})` }} role="img" aria-label={`Total pemakaian ${rp(totalTerpakai)} berdasarkan pos`}>
+              <div><span>Total terpakai</span><b>{rp(totalTerpakai)}</b></div>
+            </div>
+            <ul className="pos-chart-legend">
+              {posTerpakai.map((pos, i) => (
+                <li key={pos.id}>
+                  <i style={{ background: warnaGrup[i % warnaGrup.length] }} />
+                  <span>{pos.nama}</span>
+                  <b>{rp(pos.terpakai)}</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : <p className="pos-chart-kosong muted">Belum ada pemakaian pada periode ini.</p>}
+      </section>
 
       <section className="kartu">
         <div className="baris-antara">

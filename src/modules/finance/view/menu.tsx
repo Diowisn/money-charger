@@ -36,7 +36,6 @@ export const MENU_SAMPING: [Tab, string, (p: { aktif: boolean }) => ReactElement
   ["ringkasan", "Beranda", IkonRingkasan],
   ["riwayat", "Transaksi", IkonTransaksi],
   ["rekap", "Rekap", IkonRekap],
-  ["laporan", "Laporan", IkonLaporan],
   ["wawasan", "Analisis", IkonWawasan],
   ["catat", "Catat transaksi", IkonTambah],
   ["rencana", "Rencana bulanan", IkonRencana],

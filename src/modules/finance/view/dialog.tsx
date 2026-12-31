@@ -26,7 +26,14 @@ export function ScanDialog({
   return (
     <div className="scan-overlay" role="presentation">
       <section className="scan-dialog scan-result" role="dialog" aria-modal="true" aria-labelledby="scan-title">
-        <h2 id="scan-title" className="scan-result-title">Scan Result</h2>
+        <div className="scan-heading">
+          <div>
+            <p className="eyebrow">HASIL PEMINDAIAN</p>
+            <h2 id="scan-title" className="scan-result-title">Periksa hasil scan</h2>
+          </div>
+          <span className="scan-konfirmasi">Belum disimpan</span>
+        </div>
+        <p className="scan-konfirmasi-teks">Periksa data struk. Transaksi baru dicatat setelah kamu menekan Simpan.</p>
         <div className="scan-preview">
           <p className="scan-preview-label"><span aria-hidden="true" /> Preview</p>
           {editScan ? (
