@@ -29,7 +29,7 @@ describe("adapter multi-provider AI", () => {
     expect(ambil.mock.calls[0][0]).toBe("https://api.groq.com/openai/v1/chat/completions");
     expect(ambil.mock.calls[1][0]).toBe("https://openrouter.ai/api/v1/chat/completions");
     expect((ambil.mock.calls[1][1].headers as Record<string, string>).authorization).toBe("Bearer k-or");
-    expect(JSON.parse(ambil.mock.calls[1][1].body).model).toBe("openai/gpt-4o-mini");
+    expect(JSON.parse(ambil.mock.calls[1][1].body).model).toBe("openrouter/free");
   });
 
   it("memakai urutan provider per tugas dari env", () => {
@@ -82,7 +82,7 @@ describe("adapter multi-provider AI", () => {
 
     expect(hasil).toEqual({ jawaban: "Saldo aman.", aksi: [] });
     const [url, init] = ambil.mock.calls[0];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=k-gem");
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=k-gem");
     const body = JSON.parse(init.body);
     expect(body.generationConfig.responseMimeType).toBe("application/json");
     expect(body.systemInstruction.parts[0].text).toContain("asisten keuangan");
