@@ -41,7 +41,13 @@ function AnalisisAi({ data, children }: { data: DashboardData; children: (catata
         const hasil = (await res.json().catch(() => ({}))) as { ok?: boolean; jawaban?: string; error?: string };
         if (res.status === 401) { window.location.href = "/login"; return; }
         if (!res.ok || !hasil.ok || !hasil.jawaban) throw new Error(hasil.error ?? "Analisis AI gagal dimuat.");
-        const isi = JSON.parse(hasil.jawaban.replace(/^```(?:json)?\\s*|\\s*```$/g, "")) as unknown;
+        const bersih = hasil.jawaban.trim().replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+        let isi: unknown;
+        try {
+          isi = JSON.parse(bersih);
+        } catch {
+          throw new Error("Format analisis AI tidak valid.");
+        }
         if (!isi || typeof isi !== "object" || Array.isArray(isi)) throw new Error("Format analisis AI tidak valid.");
         if (!batal) setCatatan(Object.fromEntries(Object.entries(isi).filter(([, nilai]) => typeof nilai === "string")) as CatatanAi);
       } catch (error) {

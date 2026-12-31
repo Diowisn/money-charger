@@ -306,24 +306,28 @@ export function buatGroqInsightClient(env: NodeJS.ProcessEnv = process.env): Ins
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 25_000);
     try {
+      const body: Record<string, unknown> = {
+        model,
+        temperature: mode === "aksi" ? 0.2 : 0.3,
+        // gpt-oss memakai token "reasoning" di dalam max_tokens; beri ruang cukup
+        // agar jawaban/JSON tidak terpotong.
+        max_tokens: mode === "aksi" ? 2000 : 1200,
+        messages: [
+          { role: "system", content: mode === "aksi" ? SISTEM_AKSI : SISTEM },
+          {
+            role: "user",
+            content: mode === "aksi"
+              ? `DATA:\n${konteks}\n\nPERMINTAAN: ${pertanyaan}`
+              : `DATA:\n${konteks}\n\nPERTANYAAN: ${pertanyaan}`,
+          },
+        ],
+      };
+      if (/gpt-oss/i.test(model)) body.reasoning_effort = "low";
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         signal: ctrl.signal,
         headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-        body: JSON.stringify({
-          model,
-          temperature: mode === "aksi" ? 0.2 : 0.3,
-          max_tokens: mode === "aksi" ? 900 : 600,
-          messages: [
-            { role: "system", content: mode === "aksi" ? SISTEM_AKSI : SISTEM },
-            {
-              role: "user",
-              content: mode === "aksi"
-                ? `DATA:\n${konteks}\n\nPERMINTAAN: ${pertanyaan}`
-                : `DATA:\n${konteks}\n\nPERTANYAAN: ${pertanyaan}`,
-            },
-          ],
-        }),
+        body: JSON.stringify(body),
       });
       if (res.status === 429) return null;
       if (res.status >= 500) return "ulang";
