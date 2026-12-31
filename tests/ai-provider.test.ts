@@ -82,7 +82,7 @@ describe("adapter multi-provider AI", () => {
 
     expect(hasil).toEqual({ jawaban: "Saldo aman.", aksi: [] });
     const [url, init] = ambil.mock.calls[0];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=k-gem");
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=k-gem");
     const body = JSON.parse(init.body);
     expect(body.generationConfig.responseMimeType).toBe("application/json");
     expect(body.systemInstruction.parts[0].text).toContain("asisten keuangan");

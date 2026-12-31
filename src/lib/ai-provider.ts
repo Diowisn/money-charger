@@ -110,7 +110,7 @@ const DEFINISI: Record<ProviderId, DefinisiProvider> = {
     prefix: "GEMINI",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     keyEnv: ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     format: "gemini",
     vision: true,
   },
@@ -143,12 +143,13 @@ const DEFINISI: Record<ProviderId, DefinisiProvider> = {
   ollama: {
     prefix: "OLLAMA",
     baseUrl: "http://localhost:11434/v1",
-    keyEnv: [],
+    // Ollama lokal tanpa key; Ollama Cloud memakai OLLAMA_API_KEY + base URL cloud.
+    keyEnv: ["OLLAMA_API_KEY"],
     defaultModel: "llama3.1",
     format: "openai",
     vision: false,
     keyless: true,
-    activationEnv: ["OLLAMA_BASE_URL", "OLLAMA_MODEL", "OLLAMA_VISION_MODEL"],
+    activationEnv: ["OLLAMA_API_KEY", "OLLAMA_BASE_URL", "OLLAMA_MODEL", "OLLAMA_VISION_MODEL"],
   },
 };
 
@@ -180,7 +181,10 @@ function kunciProvider(def: DefinisiProvider, env: NodeJS.ProcessEnv): string | 
 function baseUrlProvider(id: ProviderId, env: NodeJS.ProcessEnv): string {
   const def = DEFINISI[id];
   const khusus = envTerisi(env, `${def.prefix}_BASE_URL`);
-  const url = khusus ?? (id === "ollama" ? envTerisi(env, "OLLAMA_BASE_URL") : undefined) ?? def.baseUrl;
+  let url = khusus ?? def.baseUrl;
+  if (id === "ollama") {
+    url = khusus ?? envTerisi(env, "OLLAMA_BASE_URL") ?? (envTerisi(env, "OLLAMA_API_KEY") ? "https://ollama.com/v1" : def.baseUrl);
+  }
   return url.replace(/\/+$/, "");
 }
 
