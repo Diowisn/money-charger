@@ -18,6 +18,7 @@ import { Otomatis } from "./view/tab-otomatis";
 import { Pos } from "./view/tab-pos";
 import { Laporan } from "./view/tab-laporan";
 import { Profil } from "./view/tab-profil";
+import { Pengaturan } from "./view/tab-pengaturan";
 import { Rekap } from "./view/tab-rekap";
 import { Rencana } from "./view/tab-rencana";
 import { Ringkasan } from "./view/tab-ringkasan";
@@ -372,6 +373,7 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
           {tab === "target" ? <Target data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} /> : null}
           {tab === "otomatis" ? <Otomatis data={data} kirim={kirim} sibuk={sibuk} mintaKonfirmasi={mintaKonfirmasi} emailSetupSiap={emailSetupSiap} /> : null}
           {tab === "impor" ? <Impor kirim={kirim} sibuk={sibuk} /> : null}
+          {tab === "pengaturan" ? <Pengaturan navigasi={navigasiKe} /> : null}
           {tab === "lainnya" ? <Lainnya navigasi={navigasiKe} /> : null}
         </main>
 

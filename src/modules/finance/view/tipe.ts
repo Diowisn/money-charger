@@ -37,6 +37,7 @@ export type Tab =
   | "otomatis"
   | "impor"
   | "asisten"
+  | "pengaturan"
   | "lainnya";
 
 export type StatusLive = "hidup" | "terputus";

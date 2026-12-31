@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import {
   IkonAsisten,
   IkonImpor,
+  IkonKunci,
   IkonLaporan,
   IkonOtomatis,
   IkonPos,
@@ -28,6 +29,7 @@ export const MENU_LAIN: [Tab, string, (p: { aktif: boolean }) => ReactElement][]
   ["otomatis", "Transaksi otomatis", IkonOtomatis],
   ["impor", "Impor mutasi CSV", IkonImpor],
   ["laporan", "Laporan", IkonLaporan],
+  ["pengaturan", "Pengaturan", IkonKunci],
 ];
 
 export const MENU_SAMPING: [Tab, string, (p: { aktif: boolean }) => ReactElement][] = [
@@ -74,6 +76,7 @@ export const JUDUL_TAB: Record<Tab, string> = {
   otomatis: "Transaksi otomatis",
   impor: "Impor mutasi CSV",
   asisten: "Tanya Asisten",
+  pengaturan: "Pengaturan",
   lainnya: "Lainnya",
 };
 
