@@ -43,10 +43,20 @@ const SARAN_TANYA = [
   "Bagaimana cara menabung lebih banyak?",
   "Ringkas kondisi keuanganku.",
   "Sisa uangku cukup sampai gaji berikutnya?",
+  "Pindahkan Rp100.000 dari Saldo ke Tabungan.",
 ];
+
+type UsulanAi = {
+  id: number;
+  ringkasan: string;
+  pertanyaan: string;
+  kedaluwarsaPada: number;
+};
 
 export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData; kirim: Kirim; sibuk: boolean }) {
   const [riwayat, setRiwayat] = useState<ChatPesan[]>([]);
+  const [usulan, setUsulan] = useState<UsulanAi[]>([]);
+  const [memproses, setMemproses] = useState<number | null>(null);
   const [teks, setTeks] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
@@ -54,7 +64,27 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
 
   useEffect(() => {
     ujung.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [riwayat, sibuk]);
+  }, [riwayat, sibuk, usulan]);
+
+  useEffect(() => {
+    let batal = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/insight/usulan", { cache: "no-store" });
+        if (res.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; usulan?: UsulanAi[] };
+        if (!batal && res.ok && j.ok && Array.isArray(j.usulan)) setUsulan(j.usulan);
+      } catch {
+        // daftar usulan akan dimuat lagi setelah pertanyaan berikutnya
+      }
+    })();
+    return () => {
+      batal = true;
+    };
+  }, []);
 
   async function kirimTanya(pertanyaan: string) {
     const isi = pertanyaan.trim();
@@ -73,16 +103,54 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
         window.location.href = "/login";
         return;
       }
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; jawaban?: string; error?: string };
+      const j = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        jawaban?: string;
+        error?: string;
+        usulan?: UsulanAi;
+      };
       if (!res.ok || !j.ok || !j.jawaban) {
         setGalat(j.error ?? "Asisten gagal menjawab.");
         return;
       }
       setRiwayat((r) => [...r, { peran: "ai", teks: j.jawaban! }]);
+      if (j.usulan) {
+        const baru = j.usulan;
+        setUsulan((daftar) => (daftar.some((u) => u.id === baru.id) ? daftar : [baru, ...daftar]));
+      }
     } catch {
       setGalat("Tidak bisa menghubungi server.");
     } finally {
       setSibuk(false);
+    }
+  }
+
+  async function putuskan(u: UsulanAi, keputusan: "setuju" | "tolak") {
+    if (memproses !== null) return;
+    setGalat(null);
+    setMemproses(u.id);
+    try {
+      const res = await fetch("/api/insight/usulan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: u.id, keputusan }),
+      });
+      if (res.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; pesan?: string; error?: string };
+      if (!res.ok || !j.ok) {
+        setGalat(j.error ?? "Gagal memproses usulan.");
+        return;
+      }
+      setUsulan((daftar) => daftar.filter((x) => x.id !== u.id));
+      setRiwayat((r) => [...r, { peran: "ai", teks: j.pesan ?? "Usulan diproses." }]);
+      if (keputusan === "setuju") await kirim("/api/dashboard", "GET");
+    } catch {
+      setGalat("Tidak bisa menghubungi server.");
+    } finally {
+      setMemproses(null);
     }
   }
 
@@ -99,7 +167,8 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
           </span>
         </div>
         <p className="muted">
-          Jawaban memakai data keuangan dan riwayat transaksi. Asisten tidak mengubah transaksi.
+          Jawaban memakai data keuangan dan riwayat transaksi. Asisten bisa mengusulkan perubahan data, tetapi
+          semua usulan baru dijalankan setelah kamu menyetujui.
         </p>
 
         {riwayat.length === 0 ? (
@@ -116,6 +185,27 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
           {riwayat.map((m, i) => (
             <div key={i} className={`chat-pesan ${m.peran}`}>
               {m.peran === "ai" ? <JawabanRapi teks={m.teks} /> : m.teks}
+            </div>
+          ))}
+          {usulan.map((u) => (
+            <div key={u.id} className="chat-pesan ai usulan-ai">
+              <p className="eyebrow">USULAN AKSI AI</p>
+              <JawabanRapi teks={u.ringkasan} />
+              <div className="baris-tombol">
+                <Tombol
+                  onClick={() => void putuskan(u, "setuju")}
+                  disabled={memproses !== null || sibuk || sibukAksi}
+                >
+                  {memproses === u.id ? "Memproses..." : "Setujui"}
+                </Tombol>
+                <Tombol
+                  varian="sekunder"
+                  onClick={() => void putuskan(u, "tolak")}
+                  disabled={memproses !== null || sibuk || sibukAksi}
+                >
+                  Tolak
+                </Tombol>
+              </div>
             </div>
           ))}
           {sibuk ? <div className="chat-pesan ai muted">Sedang membaca data...</div> : null}
@@ -164,7 +254,7 @@ export function Asisten({ data, kirim, sibuk: sibukAksi }: { data: DashboardData
         >
           {data.pengaturan.aiReviewAktif ? "Matikan review" : "Aktifkan review"}
         </Tombol>
-        <p className="muted kecil">Contoh pertanyaan</p>
+        <p className="muted kecil">Contoh pertanyaan & perintah</p>
         <ul className="cn-daftar-pil">
           {SARAN_TANYA.map((s) => (
             <li key={s}>{s}</li>

@@ -32,7 +32,11 @@ function AnalisisAi({ data, children }: { data: DashboardData; children: (catata
         const res = await fetch("/api/insight", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pertanyaan: "Kembalikan JSON valid saja, tanpa markdown, dengan kunci string: kesehatan, proyeksi, tabungan, peringatan, anomali, faktor, langganan, kategori. Isi tiap nilai 1 kalimat pendek yang khusus menjelaskan card terkait. Sebut hanya fakta yang didukung DATA; bila tidak ada temuan, tulis 'Belum ada data cukup untuk kesimpulan.' Jangan ulang angka card dan jangan memberi nasihat umum." }),
+          body: JSON.stringify({
+            tanpaAksi: true,
+            pertanyaan:
+              "Kembalikan JSON valid saja, tanpa markdown, dengan kunci string: kesehatan, proyeksi, tabungan, peringatan, anomali, faktor, langganan, kategori. Isi tiap nilai 1 kalimat pendek yang khusus menjelaskan card terkait. Sebut hanya fakta yang didukung DATA; bila tidak ada temuan, tulis 'Belum ada data cukup untuk kesimpulan.' Jangan ulang angka card dan jangan memberi nasihat umum.",
+          }),
         });
         const hasil = (await res.json().catch(() => ({}))) as { ok?: boolean; jawaban?: string; error?: string };
         if (res.status === 401) { window.location.href = "/login"; return; }

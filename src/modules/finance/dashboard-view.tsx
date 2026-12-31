@@ -8,7 +8,6 @@ import { INTERVAL_LIVE_MS, temaAwal, transaksiEmailBaru as saringTransaksiEmailB
 import { kompresGambar } from "./view/gambar";
 import { IkonLainnya, IkonRekap, IkonRingkasan, IkonTambah, IkonTransaksi, IkonWawasan } from "./view/ikon";
 import { MENU_SAMPING, TAB_UTAMA } from "./view/menu";
-import { Asisten } from "./view/tab-asisten";
 import { Dompet } from "./view/tab-dompet";
 import { Impor } from "./view/tab-impor";
 import { Lainnya } from "./view/tab-lainnya";

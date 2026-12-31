@@ -1,7 +1,9 @@
+import { jalankanAksiAi, type AksiAi } from "@/lib/ai-actions";
 import { hitungWadah, periodes } from "@/lib/engine";
 import { rp, tglPendek } from "@/lib/format";
 import type { Cmd } from "@/lib/parse/command";
 import { cariDalamTeks, cariPersis, daftarPilihan } from "@/lib/parse/pos";
+import { AksiError } from "@/lib/web-actions";
 import { KONFIRMASI_MS, PETAKAN_MS } from "./konstanta";
 import type { SesiApi } from "./types";
 import { catatIn, catatOut, bonus, deskripsi, gaji, balasOut } from "./transaksi";
@@ -60,7 +62,7 @@ export async function koreksi(
 }
 
 export async function konfirmasi(s: SesiApi, jawab: "ya" | "batal"): Promise<string> {
-  const p = await s.r.getPending(["gaji_ganda", "hapus_gaji", "ai_preview"]);
+  const p = await s.r.getPending(["gaji_ganda", "hapus_gaji", "ai_preview", "ai_action"]);
   if (!p) return "Tidak ada aksi yang menunggu konfirmasi.";
   if (p.kedaluwarsaPada < s.nowMs) {
     await s.r.resolvePending(p.id, "kedaluwarsa");
@@ -68,7 +70,26 @@ export async function konfirmasi(s: SesiApi, jawab: "ya" | "batal"): Promise<str
   }
   if (jawab === "batal") {
     await s.r.resolvePending(p.id, "batal");
+    if (p.jenis === "ai_action") return "Usulan aksi ditolak. Data tidak berubah.";
     return p.jenis === "ai_preview" ? "Dibatalkan. Tidak ada yang dicatat." : "Dibatalkan. Data tidak berubah.";
+  }
+  if (p.jenis === "ai_action") {
+    const aksi = p.payload.aksi as AksiAi | undefined;
+    const ringkasan = String(p.payload.ringkasan ?? "");
+    if (!aksi || typeof aksi !== "object") {
+      await s.r.resolvePending(p.id, "batal");
+      return "Usulan aksi tidak valid dan dibatalkan.";
+    }
+    try {
+      const hasil = await jalankanAksiAi(s.r, s.today, aksi);
+      await s.r.resolvePending(p.id, "selesai");
+      await s.muat();
+      return `Usulan disetujui dan dijalankan: ${ringkasan}. ${hasil}`;
+    } catch (e) {
+      await s.r.resolvePending(p.id, "batal");
+      if (e instanceof AksiError) return `Aksi gagal dijalankan: ${e.message} Usulan dibatalkan.`;
+      throw e;
+    }
   }
   await s.r.resolvePending(p.id, "selesai");
   if (p.jenis === "ai_preview") {

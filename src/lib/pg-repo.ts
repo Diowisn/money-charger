@@ -556,22 +556,53 @@ export class PgRepo implements Repo {
 
   async addPending(jenis: string, payload: Record<string, unknown>, kedaluwarsaPada: number) {
     const r = await this.db.query(
-      "INSERT INTO pending_actions (jenis, payload, kedaluwarsa_pada) VALUES ($1,$2,to_timestamp($3 / 1000.0)) RETURNING id",
-      [jenis, JSON.stringify(payload), kedaluwarsaPada],
+      "INSERT INTO pending_actions (user_id, jenis, payload, kedaluwarsa_pada) VALUES ($1,$2,$3,to_timestamp($4 / 1000.0)) RETURNING id",
+      [this.financeUser(), jenis, JSON.stringify(payload), kedaluwarsaPada],
     );
     return r.rows[0].id as number;
   }
   async getPending(jenis: string[]): Promise<Pending | null> {
     const r = await this.db.query(
       `SELECT id, jenis, payload, (extract(epoch from kedaluwarsa_pada) * 1000)::float8 AS exp
-         FROM pending_actions WHERE status = 'menunggu' AND jenis = ANY($1) ORDER BY id DESC LIMIT 1`,
-      [jenis],
+         FROM pending_actions
+        WHERE status = 'menunggu' AND jenis = ANY($1) AND user_id IS NOT DISTINCT FROM $2
+        ORDER BY id DESC LIMIT 1`,
+      [jenis, this.financeUser()],
     );
     const row = r.rows[0];
     return row ? { id: Number(row.id), jenis: row.jenis, payload: row.payload, kedaluwarsaPada: Number(row.exp) } : null;
   }
+  async getPendingById(id: number): Promise<Pending | null> {
+    const r = await this.db.query(
+      `SELECT id, jenis, payload, (extract(epoch from kedaluwarsa_pada) * 1000)::float8 AS exp
+         FROM pending_actions
+        WHERE status = 'menunggu' AND id = $1 AND user_id IS NOT DISTINCT FROM $2
+        LIMIT 1`,
+      [id, this.financeUser()],
+    );
+    const row = r.rows[0];
+    return row ? { id: Number(row.id), jenis: row.jenis, payload: row.payload, kedaluwarsaPada: Number(row.exp) } : null;
+  }
+  async listPending(jenis: string[]): Promise<Pending[]> {
+    const r = await this.db.query(
+      `SELECT id, jenis, payload, (extract(epoch from kedaluwarsa_pada) * 1000)::float8 AS exp
+         FROM pending_actions
+        WHERE status = 'menunggu' AND jenis = ANY($1) AND user_id IS NOT DISTINCT FROM $2
+        ORDER BY id DESC`,
+      [jenis, this.financeUser()],
+    );
+    return r.rows.map((row) => ({
+      id: Number(row.id),
+      jenis: row.jenis,
+      payload: row.payload,
+      kedaluwarsaPada: Number(row.exp),
+    }));
+  }
   async resolvePending(id: number, status: "selesai" | "batal" | "kedaluwarsa") {
-    await this.db.query("UPDATE pending_actions SET status = $2 WHERE id = $1", [id, status]);
+    await this.db.query(
+      "UPDATE pending_actions SET status = $2 WHERE id = $1 AND user_id IS NOT DISTINCT FROM $3",
+      [id, status, this.financeUser()],
+    );
   }
   async consumeExport(hash: string, nowMs: number) {
     const r = await this.db.query(

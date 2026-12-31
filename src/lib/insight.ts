@@ -227,9 +227,16 @@ export function susunKonteksRiwayat(state: State, data: DashboardData): string {
   return baris.join("\n");
 }
 
+export interface UsulanAksiMentah {
+  jawaban: string;
+  aksi: unknown[];
+}
+
 export interface InsightClient {
   /** Mengembalikan jawaban teks, atau null bila gagal/timeout/kuota habis. */
   tanya(pertanyaan: string, konteks: string): Promise<string | null>;
+  /** Mengembalikan jawaban + usulan aksi terstruktur (belum dijalankan). */
+  usul?(pertanyaan: string, konteks: string): Promise<UsulanAksiMentah | null>;
 }
 
 const SISTEM = `Kamu asisten keuangan pribadi berbahasa Indonesia yang menjawab berdasarkan DATA yang diberikan.
@@ -240,12 +247,62 @@ Aturan:
 - Ringkas dan praktis: maksimal 6 kalimat atau 5 poin. Boleh menyarankan langkah hemat dari pola DATA.
 - Jangan memberi jaminan investasi atau nasihat medis/hukum.`;
 
+const SISTEM_AKSI = `Kamu asisten keuangan pribadi berbahasa Indonesia. Jawab berdasarkan DATA.
+Bila pengguna meminta mengubah/mencatat data keuangan, susun usulan aksi yang akan dijalankan HANYA setelah pengguna menyetujui.
+Kembalikan HANYA JSON valid tanpa markdown dengan bentuk:
+{"jawaban":"jawaban singkat untuk pengguna","aksi":[]}
+atau bila perlu mengubah data:
+{"jawaban":"jawaban singkat","aksi":[{...satu aksi...}]}
+
+Aturan wajib:
+- "aksi" maksimal berisi 1 aksi. Bila permintaan perlu beberapa langkah, jelaskan agar pengguna memecahnya.
+- Bila tidak perlu mengubah data, isi "aksi": [].
+- Jangan pernah menyatakan aksi sudah dilakukan; jelaskan bahwa usulan menunggu persetujuan.
+- Gunakan ID yang ada di DATA AKSI. Jangan mengarang ID, nama pos, atau nominal.
+- Tanggal tidak boleh di masa depan; bila pengguna tidak menyebut tanggal, pakai tanggal hari ini dari DATA.
+- Sebut nominal dalam format Rupiah di "jawaban".
+- Aksi yang diizinkan (field harus persis):
+1. {"jenis":"catat_transaksi","tipe":"out"|"in"|"bonus","nominal":number,"tanggal":"YYYY-MM-DD","label":string|null,"subPostId":number|null,"wadah":"saldo"|"tabungan"|"investasi"|null,"biayaAdmin":number}
+   - out: subPostId boleh dari pos aktif, wadah null.
+   - in/bonus: subPostId null; wadah boleh null (bonus tanpa wadah dibagi otomatis).
+2. {"jenis":"ubah_rencana","sekarang":boolean,"perubahan":[{"tipe":"sub_pos"|"dd"|"tabungan"|"investasi","subPostId":number|null,"nominal":number}]}
+   - sub_pos wajib subPostId; dd/tabungan/investasi subPostId null.
+   - sekarang=true hanya bila pengguna ingin berlaku di periode berjalan.
+3. {"jenis":"pindah_dana","nominal":number,"dari":"saldo"|"tabungan"|"investasi","ke":"saldo"|"tabungan"|"investasi","tanggal":"YYYY-MM-DD","label":string|null}
+4. {"jenis":"geser_jatah","nominal":number,"dariSubPostId":number,"keSubPostId":number,"tanggal":"YYYY-MM-DD"}
+5. {"jenis":"bayar_utang","debtId":number,"nominal":number|null}  (null = lunasi sisa)
+6. {"jenis":"bayar_pinjol","loanId":number,"nominal":number|null}  (null = lunasi sisa)
+7. {"jenis":"ubah_transaksi","txId":number,"nominal":number,"tanggal":"YYYY-MM-DD","label":string|null,"subPostId":number|null,"biayaAdmin":number}
+8. {"jenis":"batalkan_transaksi","txId":number}
+9. {"jenis":"nabung_target","goalId":number,"nominal":number}
+- Mencatat gaji tidak tersedia lewat aksi AI; arahkan pengguna memakai perintah "gaji masuk ...".`;
+
+function parseJsonAksi(teks: string): UsulanAksiMentah | null {
+  try {
+    const bersih = teks.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+    const data = JSON.parse(bersih) as { jawaban?: unknown; aksi?: unknown };
+    if (typeof data.jawaban !== "string" || !data.jawaban.trim()) return null;
+    const aksi = Array.isArray(data.aksi)
+      ? data.aksi
+      : data.aksi === undefined || data.aksi === null
+        ? []
+        : [data.aksi];
+    return { jawaban: data.jawaban.trim().slice(0, 4000), aksi };
+  } catch {
+    return null;
+  }
+}
+
 export function buatGroqInsightClient(env: NodeJS.ProcessEnv = process.env): InsightClient | null {
   const key = env.GROQ_API_KEY;
   if (!key) return null;
   const model = env.GROQ_INSIGHT_MODEL || env.GROQ_MODEL || "openai/gpt-oss-20b";
 
-  async function sekali(pertanyaan: string, konteks: string): Promise<string | null | "ulang"> {
+  async function sekali(
+    pertanyaan: string,
+    konteks: string,
+    mode: "tanya" | "aksi" = "tanya",
+  ): Promise<string | null | "ulang"> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 25_000);
     try {
@@ -255,11 +312,16 @@ export function buatGroqInsightClient(env: NodeJS.ProcessEnv = process.env): Ins
         headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
         body: JSON.stringify({
           model,
-          temperature: 0.3,
-          max_tokens: 600,
+          temperature: mode === "aksi" ? 0.2 : 0.3,
+          max_tokens: mode === "aksi" ? 900 : 600,
           messages: [
-            { role: "system", content: SISTEM },
-            { role: "user", content: `DATA:\n${konteks}\n\nPERTANYAAN: ${pertanyaan}` },
+            { role: "system", content: mode === "aksi" ? SISTEM_AKSI : SISTEM },
+            {
+              role: "user",
+              content: mode === "aksi"
+                ? `DATA:\n${konteks}\n\nPERMINTAAN: ${pertanyaan}`
+                : `DATA:\n${konteks}\n\nPERTANYAAN: ${pertanyaan}`,
+            },
           ],
         }),
       });
@@ -283,6 +345,13 @@ export function buatGroqInsightClient(env: NodeJS.ProcessEnv = process.env): Ins
       if (r !== "ulang") return r;
       const r2 = await sekali(pertanyaan, konteks);
       return r2 === "ulang" ? null : r2;
+    },
+    async usul(pertanyaan, konteks) {
+      void catatPemakaian("ai_insight");
+      let r = await sekali(pertanyaan, konteks, "aksi");
+      if (r === "ulang") r = await sekali(pertanyaan, konteks, "aksi");
+      if (!r || r === "ulang") return null;
+      return parseJsonAksi(r);
     },
   };
 }

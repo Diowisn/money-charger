@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { validasiAi } from "@/lib/ai";
+import { inginAksi, susunKonteksAksi, validasiUsulanAi } from "@/lib/ai-actions";
 import { bangunDashboard } from "@/lib/dashboard";
 import { rp, tglPendek } from "@/lib/format";
 import { susunKonteksInsight, susunKonteksRiwayat, validasiPertanyaan } from "@/lib/insight";
 import { batasi } from "@/lib/rate-limit";
 import { daftarPilihan, norm } from "@/lib/parse/pos";
+import { AksiError } from "@/lib/web-actions";
 import { EKSPOR_MS, KONFIRMASI_MS, TEKS_FALLBACK_KAKU, TEKS_TIDAK_DIKENAL } from "./konstanta";
 import { resolveSub } from "./rencana";
 import { balasOut, bonus, catatIn, catatOut } from "./transaksi";
@@ -44,6 +46,40 @@ export async function aturAi(
   return "Pratinjau AI dimatikan. Transaksi hasil AI langsung dicatat dan ditandai (dibaca AI).";
 }
 
+function konteksTanya(s: SesiApi): string {
+  const data = bangunDashboard(s.state, s.today);
+  return `${susunKonteksInsight(data)}\n\n${susunKonteksRiwayat(s.state, data)}`;
+}
+
+async function jawabAtauUsul(s: SesiApi, teks: string, konteks: string): Promise<string> {
+  const client = s.deps.insight;
+  if (!client) return "GROQ_API_KEY belum diatur, jadi asisten tanya-jawab belum bisa dipakai.";
+  let jawaban: string | null = null;
+  let aksiMentah: unknown[] = [];
+  if (client.usul) {
+    const hasil = await client.usul(teks, `${konteks}\n\n${susunKonteksAksi(s.state)}`);
+    if (hasil) {
+      jawaban = hasil.jawaban;
+      aksiMentah = hasil.aksi;
+    }
+  }
+  if (!jawaban) jawaban = await client.tanya(teks, konteks);
+  if (!jawaban) return "Asisten sedang tidak bisa menjawab. Coba lagi sebentar lagi.";
+  if (!aksiMentah.length) return jawaban;
+  try {
+    const usulan = validasiUsulanAi(s.state, aksiMentah, s.today);
+    await s.r.addPending(
+      "ai_action",
+      { aksi: usulan.aksi, ringkasan: usulan.ringkasan, pertanyaan: teks },
+      s.nowMs + KONFIRMASI_MS,
+    );
+    return `${jawaban}\n\nUsulan aksi (belum dijalankan): ${usulan.ringkasan}. Balas "ya" untuk menyetujui atau "batal" untuk menolak.`;
+  } catch (e) {
+    if (e instanceof AksiError) return `${jawaban}\n\nUsulan aksi ditolak sistem: ${e.message}`;
+    throw e;
+  }
+}
+
 export async function tanya(s: SesiApi, teks: string): Promise<string> {
   const v = validasiPertanyaan(teks);
   if (!v.ok) return `${v.error} Contoh: tanya berapa pengeluaran makan 3 bulan terakhir`;
@@ -53,10 +89,7 @@ export async function tanya(s: SesiApi, teks: string): Promise<string> {
   if (!s.state.config.aiAktif) {
     return 'AI sedang nonaktif, jadi pertanyaan tidak dikirim ke provider. Ketik "ai on" untuk mengaktifkan.';
   }
-  const data = bangunDashboard(s.state, s.today);
-  const konteks = `${susunKonteksInsight(data)}\n\n${susunKonteksRiwayat(s.state, data)}`;
-  const jawaban = await s.deps.insight.tanya(v.teks, konteks);
-  return jawaban ?? "Asisten sedang tidak bisa menjawab. Coba lagi sebentar lagi.";
+  return jawabAtauUsul(s, v.teks, konteksTanya(s));
 }
 
 export async function bebas(s: SesiApi, teks: string): Promise<string> {
@@ -87,9 +120,21 @@ export async function bebas(s: SesiApi, teks: string): Promise<string> {
         }
       }
     }
+    if (inginAksi(teks) && s.deps.insight?.usul) {
+      if (!s.state.config.aiAktif) {
+        return 'AI sedang nonaktif, jadi permintaan ini tidak dikirim ke provider. Ketik "ai on" untuk mengaktifkan, atau pakai perintah kaku.';
+      }
+      return jawabAtauUsul(s, teks, konteksTanya(s));
+    }
     return TEKS_TIDAK_DIKENAL;
   }
 
+  if (inginAksi(teks) && s.deps.insight?.usul) {
+    if (!s.state.config.aiAktif) {
+      return 'AI sedang nonaktif, jadi kalimat bebas tidak dikirim ke provider. Ketik "ai on" untuk mengaktifkan, atau pakai perintah kaku seperti "out 25rb kopi".';
+    }
+    return jawabAtauUsul(s, teks, konteksTanya(s));
+  }
   if (!s.deps.ai) return TEKS_FALLBACK_KAKU;
   if (!s.state.config.aiAktif) {
     return 'AI sedang nonaktif, jadi kalimat bebas tidak dikirim ke provider. Ketik "ai on" untuk mengaktifkan, atau pakai perintah kaku seperti "out 25rb kopi".';

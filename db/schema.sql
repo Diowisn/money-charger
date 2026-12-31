@@ -218,12 +218,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_aliases_user_id_alias ON aliases (user_id,
 
 CREATE TABLE IF NOT EXISTS pending_actions (
   id                BIGSERIAL PRIMARY KEY,
+  user_id           UUID REFERENCES auth_users(id) ON DELETE CASCADE,
   jenis             TEXT NOT NULL,
   payload           JSONB NOT NULL DEFAULT '{}'::jsonb,
   kedaluwarsa_pada  TIMESTAMPTZ NOT NULL,
   status            TEXT NOT NULL DEFAULT 'menunggu',
   dibuat_pada       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE pending_actions ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth_users(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_pending_user ON pending_actions (user_id, status, id);
 
 CREATE TABLE IF NOT EXISTS email_links (
   user_id       UUID PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,

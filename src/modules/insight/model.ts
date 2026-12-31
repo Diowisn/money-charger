@@ -1,16 +1,47 @@
+import { jalankanAksiAi, susunKonteksAksi, USULAN_MS, validasiUsulanAi, type AksiAi } from "@/lib/ai-actions";
+import { catatAudit } from "@/lib/audit";
 import { bangunDashboard } from "@/lib/dashboard";
 import { buatGroqInsightClient, susunKonteksInsight, susunKonteksRiwayat, validasiPertanyaan } from "@/lib/insight";
 import { bangunLaporan, periodeLaporanTerakhir, teksLaporan } from "@/lib/laporan";
 import { wibDate } from "@/lib/parse/date";
 import { getPool, PgRepo } from "@/lib/pg-repo";
+import type { Pending } from "@/lib/types";
 import { AksiError } from "@/lib/web-actions";
+
+export interface UsulanAiView {
+  id: number;
+  ringkasan: string;
+  aksi: AksiAi;
+  pertanyaan: string;
+  kedaluwarsaPada: number;
+}
 
 export interface HasilInsight {
   jawaban: string;
   pertanyaan: string;
+  usulan?: UsulanAiView;
 }
 
-export async function tanyaInsight(input: unknown, userId: string): Promise<HasilInsight> {
+export interface OpsiInsight {
+  /** Izinkan AI menyusun usulan aksi keuangan (default true). */
+  izinkanAksi?: boolean;
+}
+
+function tampilkanUsulan(p: Pending): UsulanAiView {
+  return {
+    id: p.id,
+    ringkasan: String(p.payload.ringkasan ?? ""),
+    aksi: p.payload.aksi as AksiAi,
+    pertanyaan: String(p.payload.pertanyaan ?? ""),
+    kedaluwarsaPada: p.kedaluwarsaPada,
+  };
+}
+
+export async function tanyaInsight(
+  input: unknown,
+  userId: string,
+  opsi: OpsiInsight = {},
+): Promise<HasilInsight> {
   const v = validasiPertanyaan(input);
   if (!v.ok) throw new AksiError(v.error);
 
@@ -19,14 +50,112 @@ export async function tanyaInsight(input: unknown, userId: string): Promise<Hasi
     throw new AksiError("Asisten AI belum aktif. Isi GROQ_API_KEY untuk memakai fitur ini.");
   }
 
-  const state = await new PgRepo(undefined, undefined, userId).load();
+  const repo = new PgRepo(undefined, undefined, userId);
+  const state = await repo.load();
   const data = bangunDashboard(state, wibDate(Date.now()));
   const konteks = `${susunKonteksInsight(data)}\n\n${susunKonteksRiwayat(state, data)}`;
-  const jawaban = await client.tanya(v.teks, konteks);
+
+  let jawaban: string | null = null;
+  let aksiMentah: unknown[] = [];
+  if (opsi.izinkanAksi !== false && client.usul) {
+    const hasil = await client.usul(v.teks, `${konteks}\n\n${susunKonteksAksi(state)}`);
+    if (hasil) {
+      jawaban = hasil.jawaban;
+      aksiMentah = hasil.aksi;
+    }
+  }
+  if (!jawaban) jawaban = await client.tanya(v.teks, konteks);
   if (!jawaban) {
     throw new AksiError("Asisten sedang tidak bisa menjawab. Coba lagi sebentar lagi.");
   }
-  return { jawaban, pertanyaan: v.teks };
+  if (!aksiMentah.length) return { jawaban, pertanyaan: v.teks };
+
+  const nowMs = Date.now();
+  try {
+    const tersimpan = await repo.transaction(async (tx) => {
+      const terbaru = await tx.load();
+      const usulan = validasiUsulanAi(terbaru, aksiMentah, wibDate(nowMs));
+      const id = await tx.addPending(
+        "ai_action",
+        { aksi: usulan.aksi, ringkasan: usulan.ringkasan, pertanyaan: v.teks },
+        nowMs + USULAN_MS,
+      );
+      return {
+        id,
+        ringkasan: usulan.ringkasan,
+        aksi: usulan.aksi,
+        pertanyaan: v.teks,
+        kedaluwarsaPada: nowMs + USULAN_MS,
+      } satisfies UsulanAiView;
+    });
+    return { jawaban, pertanyaan: v.teks, usulan: tersimpan };
+  } catch (e) {
+    if (e instanceof AksiError) {
+      return {
+        jawaban: `${jawaban}\n\nUsulan aksi ditolak sistem: ${e.message}`,
+        pertanyaan: v.teks,
+      };
+    }
+    throw e;
+  }
+}
+
+export async function daftarUsulanAi(userId: string, nowMs = Date.now()): Promise<UsulanAiView[]> {
+  const repo = new PgRepo(undefined, undefined, userId);
+  const rows = await repo.listPending(["ai_action"]);
+  const hidup: Pending[] = [];
+  for (const p of rows) {
+    if (p.kedaluwarsaPada <= nowMs) await repo.resolvePending(p.id, "kedaluwarsa");
+    else hidup.push(p);
+  }
+  return hidup.map(tampilkanUsulan);
+}
+
+export async function putuskanUsulanAi(
+  input: { id?: unknown; keputusan?: unknown },
+  userId: string,
+  nowMs = Date.now(),
+): Promise<{ pesan: string }> {
+  const id = Number(input.id);
+  if (!Number.isInteger(id) || id <= 0) throw new AksiError("Usulan tidak valid.");
+  const keputusan = input.keputusan;
+  if (keputusan !== "setuju" && keputusan !== "tolak") {
+    throw new AksiError("Keputusan harus setuju atau tolak.");
+  }
+  const repo = new PgRepo(undefined, undefined, userId);
+  const hasil = await repo.transaction(async (tx) => {
+    const p = await tx.getPendingById(id);
+    if (!p || p.jenis !== "ai_action") throw new AksiError("Usulan tidak ditemukan atau sudah diproses.");
+    if (p.kedaluwarsaPada <= nowMs) {
+      await tx.resolvePending(p.id, "kedaluwarsa");
+      return { pesan: "Usulan sudah kedaluwarsa. Minta asisten membuat usulan baru." };
+    }
+    if (keputusan === "tolak") {
+      await tx.resolvePending(p.id, "batal");
+      return { pesan: "Usulan ditolak. Data tidak berubah." };
+    }
+    const aksi = p.payload.aksi as AksiAi | undefined;
+    if (!aksi || typeof aksi !== "object") {
+      await tx.resolvePending(p.id, "batal");
+      throw new AksiError("Usulan aksi tidak valid.");
+    }
+    try {
+      const eksekusi = await jalankanAksiAi(tx, wibDate(nowMs), aksi);
+      await tx.resolvePending(p.id, "selesai");
+      const ringkasan = String(p.payload.ringkasan ?? "");
+      return { pesan: `Aksi AI disetujui dan dijalankan: ${ringkasan}${eksekusi ? ` (${eksekusi})` : ""}` };
+    } catch (e) {
+      if (e instanceof AksiError) {
+        await tx.resolvePending(p.id, "batal");
+        return { pesan: `Aksi gagal dijalankan: ${e.message} Usulan dibatalkan.` };
+      }
+      throw e;
+    }
+  });
+  if (keputusan === "setuju" && hasil.pesan.startsWith("Aksi AI disetujui")) {
+    await catatAudit("ai", "aksi_ai_dijalankan", { id });
+  }
+  return hasil;
 }
 
 async function nomorPemilik(): Promise<string | null> {

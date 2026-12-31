@@ -1013,6 +1013,8 @@ label.cek > span { font-size: 0.72rem; }
 [data-theme="dark"] .chat-pesan.user { background: var(--lime); color: #10261d; }
 .chat-pesan.ai { justify-self: start; border-bottom-left-radius: 4px; }
 .chat-pesan.ai.muted { color: var(--muted); }
+.chat-pesan.usulan-ai { justify-self: stretch; max-width: 100%; border: 1px solid var(--hijau-2); background: var(--kartu); }
+.chat-pesan.usulan-ai .baris-tombol { margin-top: 8px; }
 .chat-form { display: flex; gap: 8px; margin-top: 10px; }
 .chat-form input { flex: 1; }
 .saran-chat { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }

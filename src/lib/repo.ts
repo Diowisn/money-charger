@@ -54,6 +54,10 @@ export interface Repo {
   addPending(jenis: string, payload: Record<string, unknown>, kedaluwarsaPada: number): Promise<number>;
   /** Pending terbaru berstatus menunggu untuk salah satu jenis (kedaluwarsa dicek pemanggil). */
   getPending(jenis: string[]): Promise<Pending | null>;
+  /** Pending menunggu berdasarkan ID milik pengguna ini. */
+  getPendingById(id: number): Promise<Pending | null>;
+  /** Semua pending menunggu untuk jenis tertentu milik pengguna ini, terbaru dulu. */
+  listPending(jenis: string[]): Promise<Pending[]>;
   resolvePending(id: number, status: "selesai" | "batal" | "kedaluwarsa"): Promise<void>;
   /** Tandai token ekspor terpakai. true bila valid, belum terpakai, dan belum kedaluwarsa (NFR-10). */
   consumeExport(hash: string, nowMs: number): Promise<boolean>;

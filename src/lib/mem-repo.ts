@@ -33,6 +33,7 @@ interface Data {
 export class MemRepo implements Repo {
   private d: Data;
   private chain: Promise<unknown> = Promise.resolve();
+  private inTx = false;
 
   constructor(allowed: string[] = ["628111"]) {
     this.d = {
@@ -94,13 +95,17 @@ export class MemRepo implements Repo {
   }
 
   async transaction<T>(fn: (r: Repo) => Promise<T>): Promise<T> {
+    if (this.inTx) return fn(this);
     const run = async () => {
       const snap = structuredClone({ ...this.d, inbound: [...this.d.inbound] });
+      this.inTx = true;
       try {
         return await fn(this);
       } catch (e) {
         this.d = { ...snap, inbound: new Map(snap.inbound) } as Data;
         throw e;
+      } finally {
+        this.inTx = false;
       }
     };
     const p = this.chain.then(run, run);
@@ -238,6 +243,17 @@ export class MemRepo implements Repo {
   async getPending(jenis: string[]) {
     const rows = this.d.pendings.filter((p) => p.status === "menunggu" && jenis.includes(p.jenis));
     return rows.length ? structuredClone(rows[rows.length - 1]) : null;
+  }
+  async getPendingById(id: number) {
+    const p = this.d.pendings.find((x) => x.id === id && x.status === "menunggu");
+    return p ? structuredClone(p) : null;
+  }
+  async listPending(jenis: string[]) {
+    return this.d.pendings
+      .filter((p) => p.status === "menunggu" && jenis.includes(p.jenis))
+      .slice()
+      .reverse()
+      .map((p) => structuredClone(p));
   }
   async resolvePending(id: number, status: "selesai" | "batal" | "kedaluwarsa") {
     const p = this.d.pendings.find((x) => x.id === id);
