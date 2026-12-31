@@ -591,6 +591,60 @@ label.cek > span { font-size: 0.72rem; }
 .cn-asisten { grid-template-columns: minmax(0, 1fr) 320px; }
 .cn-kartu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
 
+/* ---------- Analisis keuangan ---------- */
+.wawasan-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 2px 2px 4px;
+}
+.wawasan-heading .eyebrow { margin: 0 0 5px; color: var(--hijau-2); }
+.wawasan-heading h1 { margin: 0; font-size: clamp(1.35rem, 2.4vw, 1.85rem); letter-spacing: -0.04em; }
+.wawasan-heading > div > p:last-child { margin: 5px 0 0; font-size: 0.76rem; }
+.wawasan-status { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+.wawasan-status-dot, .wawasan-catatan-ikon {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--hijau-2);
+}
+.wawasan-status.memuat .wawasan-status-dot, .wawasan-catatan.memuat .wawasan-catatan-ikon {
+  background: var(--lime);
+  animation: wawasan-pulse 1.2s ease-in-out infinite;
+}
+@keyframes wawasan-pulse { 50% { opacity: 0.35; } }
+.cn-analisis .wawasan-hero { min-height: 160px; align-items: center; padding: 24px; }
+.cn-analisis .wawasan-hero .saldo-label { color: #a7e8df; }
+.cn-analisis .wawasan-hero .saldo-sub { max-width: 460px; }
+.cn-analisis .wawasan-metrik { gap: 10px; }
+.cn-analisis .wawasan-metrik .stat-kartu { min-height: 148px; padding: 16px; border-radius: 17px; }
+.cn-analisis .wawasan-metrik .angka { margin: 5px 0 2px; font-size: clamp(1rem, 1.7vw, 1.28rem); }
+.wawasan-panel { min-height: 190px; }
+.wawasan-panel h2 { margin-bottom: 4px; font-size: 0.96rem; letter-spacing: -0.02em; }
+.wawasan-panel .cn-daftar-pil, .wawasan-panel .cn-legend { margin-top: 8px; }
+.wawasan-catatan {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 9px 10px;
+  border: 1px solid var(--garis);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lime-2) 42%, var(--kartu));
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+.wawasan-catatan-ikon { margin-top: 4px; }
+@media (max-width: 700px) {
+  .wawasan-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .cn-analisis .wawasan-hero { min-height: 0; padding: 18px; }
+  .cn-analisis .wawasan-metrik .stat-kartu { min-height: 0; }
+  .wawasan-panel { min-height: 0; }
+}
+
 .cn-filter {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(150px, 1.4fr) auto;

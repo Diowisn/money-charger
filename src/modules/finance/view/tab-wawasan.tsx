@@ -7,7 +7,12 @@ import type { Kirim } from "./tipe";
 type CatatanAi = Record<string, string>;
 
 function CatatanKartu({ teks, sibuk }: { teks?: string; sibuk: boolean }) {
-  return <p className="muted kecil" aria-live="polite">{teks || (sibuk ? "AI memperbarui analisis…" : "Analisis AI belum tersedia.")}</p>;
+  return (
+    <p className={`wawasan-catatan${sibuk ? " memuat" : ""}`} aria-live="polite">
+      <span className="wawasan-catatan-ikon" aria-hidden="true" />
+      {teks || (sibuk ? "AI sedang membaca data…" : "Catatan AI belum tersedia.")}
+    </p>
+  );
 }
 
 function AnalisisAi({ data, children }: { data: DashboardData; children: (catatan: CatatanAi, sibuk: boolean) => ReactNode }) {
@@ -69,8 +74,19 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
   const kategori = data.perubahanKategori;
 
   return (
-    <div className="cn-halaman">
+    <div className="cn-halaman cn-analisis">
       <AnalisisAi data={data}>{(catatan, aiSibuk) => <>
+      <header className="wawasan-heading cn-span">
+        <div>
+          <p className="eyebrow">PUSAT KEUANGAN</p>
+          <h1>Analisis keuangan</h1>
+          <p className="muted">Lihat kesehatan finansial, proyeksi, dan hal yang perlu diperhatikan.</p>
+        </div>
+        <span className={`badge wawasan-status${aiSibuk ? " memuat" : ""}`} aria-live="polite">
+          <span className="wawasan-status-dot" aria-hidden="true" /> {aiSibuk ? "AI menganalisis" : "Ringkasan periode ini"}
+        </span>
+      </header>
+
       <article className="saldo-kartu cn-span wawasan-hero">
         <div className="saldo-teks">
           <p className="saldo-label">Kesehatan finansial</p>
@@ -91,7 +107,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
         </div>
       </article>
 
-      <div className="stat-row cn-span">
+      <div className="stat-row cn-span wawasan-metrik">
         <article className="stat-kartu">
           <p className="stat-label">Proyeksi pengeluaran</p>
           <p className="angka">{rp(w.proyeksiPengeluaran)}</p>
@@ -111,7 +127,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
         </article>
       </div>
 
-      <section className="kartu">
+      <section className="kartu wawasan-panel wawasan-peringatan">
         <div className="baris-antara">
           <h2>Peringatan</h2>
           <span className={`badge ${w.peringatan.length ? "tipe-out" : "hijau"}`}>
@@ -127,7 +143,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
         <CatatanKartu teks={catatan.peringatan} sibuk={aiSibuk} />
       </section>
 
-      <section className="kartu">
+      <section className="kartu wawasan-panel">
         <div className="baris-antara">
           <h2>Anomali &amp; kebocoran</h2>
           <span className={`badge ${w.anomali.length ? "tipe-out" : "hijau"}`}>
@@ -143,7 +159,7 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
         <CatatanKartu teks={catatan.anomali} sibuk={aiSibuk} />
       </section>
 
-      <section className="kartu">
+      <section className="kartu wawasan-panel">
         <h2>Yang perlu diperhatikan</h2>
         <ul className="cn-daftar-pil">
           {w.faktor.map((faktor) => (
