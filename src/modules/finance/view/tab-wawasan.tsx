@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Tombol } from "@/components/tombol";
 import type { DashboardData } from "@/lib/dashboard";
-import { Asisten } from "./tab-asisten";
 import { rp } from "./format";
 import type { Kirim } from "./tipe";
 
@@ -213,7 +212,6 @@ export function Wawasan({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
         <CatatanKartu teks={catatan.kategori} sibuk={aiSibuk} />
       </section>
       </>}</AnalisisAi>
-      <Asisten data={data} kirim={kirim} sibuk={sibuk} />
     </div>
   );
 }
