@@ -56,15 +56,15 @@ describe("periode awal (AC-07, AC-08)", () => {
     expect(r).toContain("Saldo sekarang: Rp275.000.");
   });
 
-  it("gaji pertama: tanpa cek 20 hari, Tabungan +400rb, Investasi +100rb, selisih 0", async () => {
+  it("gaji pertama: tanpa cek 20 hari, tabungan/investasi tidak dipotong otomatis", async () => {
     await kirim("setup 17/10 saldo 300rb tabungan 0 investasi 0", "2026-10-17");
     await kirim("out 25rb bensin", "2026-10-17");
     const r = await kirim("gaji masuk 1.8 juta", "2026-10-18"); // hanya 1 hari setelah mulai
     expect(r).toContain("Periode awal ditutup");
-    expect(r).toContain("Tabungan +Rp400.000 (total Rp400.000). Investasi +Rp100.000 (total Rp100.000).");
+    expect(r).toContain("Tabungan & Investasi tidak dipotong otomatis");
     expect(r).not.toContain("Peringatan: gaji");
     const w = await wadah();
-    expect(w).toEqual({ saldo: 275_000, tabungan: 400_000, investasi: 100_000 });
+    expect(w).toEqual({ saldo: 775_000, tabungan: 0, investasi: 0 });
   });
 
   it("tanpa setup: memakai tanggal pesan pertama dan Rp0, dengan pemberitahuan (FR-03)", async () => {
@@ -92,23 +92,23 @@ describe("jatah, Dana Darurat, Saldo (AC-01 sampai AC-04, AC-25)", () => {
     await kirim("out 120rb jajan", "2026-11-02");
     const r = await kirim("out 60rb kopi", "2026-11-03");
     expect(r).toContain("lewat Rp30.000, ditutup Dana Darurat. Sisa Dana Darurat: Rp70.000.");
-    expect((await wadah()).saldo).toBe(300_000); // belum menyentuh Saldo
+    expect((await wadah()).saldo).toBe(800_000); // belum menyentuh Saldo
   });
 
   it("AC-03: DD habis, kekurangan diambil dari Saldo dengan peringatan", async () => {
     await kirim("out 150rb jajan", "2026-11-02"); // jatah habis
     await kirim("out 100rb jajan", "2026-11-03"); // DD habis
     const r = await kirim("out 80rb kopi", "2026-11-04");
-    expect(r).toContain("Dana Darurat habis. Rp80.000 diambil dari Saldo. Saldo sekarang: Rp220.000.");
+    expect(r).toContain("Dana Darurat habis. Rp80.000 diambil dari Saldo. Saldo sekarang: Rp720.000.");
   });
 
   it("AC-04: Saldo negatif tetap dicatat tanpa penolakan", async () => {
     await kirim("out 150rb jajan", "2026-11-02");
     await kirim("out 100rb jajan", "2026-11-03");
-    const r = await kirim("out 500rb kopi", "2026-11-04");
-    expect(r).toContain("Tercatat: Rp500.000");
+    const r = await kirim("out 900rb kopi", "2026-11-04");
+    expect(r).toContain("Tercatat: Rp900.000");
     expect(r).toContain("di bawah nol");
-    expect((await wadah()).saldo).toBe(-200_000);
+    expect((await wadah()).saldo).toBe(-100_000);
   });
 
   it("AC-25: penutupan periode memasukkan seluruh sisa jatah dan sisa DD ke Saldo", async () => {
@@ -116,7 +116,7 @@ describe("jatah, Dana Darurat, Saldo (AC-01 sampai AC-04, AC-25)", () => {
     const r = await kirim("gaji masuk 1.8 juta", "2026-11-30");
     // sisa = 1.150.000 + DD 100.000 = 1.250.000; Saldo awal 300.000
     expect(r).toContain("Sisa masuk Saldo: Rp1.250.000.");
-    expect(await wadah()).toEqual({ saldo: 1_550_000, tabungan: 800_000, investasi: 200_000 });
+    expect(await wadah()).toEqual({ saldo: 2_550_000, tabungan: 0, investasi: 0 });
   });
 
   it("jatah periode baru kembali ke rencana tanpa membawa sisa (FR-34)", async () => {
@@ -137,25 +137,25 @@ describe("gaji (AC-09, AC-10, AC-16, AC-17)", () => {
     expect(await wadah()).toEqual(sebelum);
     const ya = await kirim("ya", "2026-11-15");
     expect(ya).toContain("Gaji Rp1.800.000 dicatat");
-    expect((await wadah()).tabungan).toBe(800_000);
+    expect((await wadah()).saldo).toBe(2_600_000);
   });
 
   it("konfirmasi 'batal' dan kedaluwarsa 10 menit (FR-82)", async () => {
     await kirim("gaji 1.8jt", "2026-11-15");
     expect(await kirim("batal", "2026-11-15")).toContain("Dibatalkan");
-    expect((await wadah()).tabungan).toBe(400_000);
+    expect((await wadah()).saldo).toBe(800_000);
 
     await kirim("gaji 1.8jt", "2026-11-15", { now: at("2026-11-15") });
     const r = await kirim("ya", "2026-11-15", { now: at("2026-11-15") + 11 * 60_000 });
     expect(r).toContain("kedaluwarsa");
-    expect((await wadah()).tabungan).toBe(400_000);
+    expect((await wadah()).saldo).toBe(800_000);
   });
 
   it("AC-10: gaji kurang dari rencana -> selisih ke Saldo, rencana tidak berubah", async () => {
     await kirim("gaji 1.7jt", "2026-12-01"); // 31 hari kemudian, tanpa konfirmasi
     const w = await wadah();
-    // Saldo: 300rb awal + sisa periode 1 (1.300.000) - 100rb selisih
-    expect(w.saldo).toBe(300_000 + 1_300_000 - 100_000);
+    // Saldo: 800rb (300rb awal + 500rb jatah tab/inv) + sisa periode 1 (1.300.000) + selisih jatah (400.000)
+    expect(w.saldo).toBe(800_000 + 1_300_000 + 400_000);
     const lap = await kirim("laporan", "2026-12-01");
     expect(lap).toContain("Laporan periode ke-2");
   });
@@ -169,10 +169,10 @@ describe("gaji (AC-09, AC-10, AC-16, AC-17)", () => {
     await kirim("gaji 1.8jt", "2026-12-01");
     const minta = await kirim("hapus terakhir", "2026-12-01");
     expect(minta).toContain('Balas "ya"');
-    expect((await wadah()).tabungan).toBe(800_000); // belum berubah
+    expect((await wadah()).saldo).toBe(2_600_000); // belum berubah
     const ya = await kirim("ya", "2026-12-01");
     expect(ya).toContain("Periode ke-1 terbuka kembali");
-    expect(await wadah()).toEqual({ saldo: 300_000, tabungan: 400_000, investasi: 100_000 });
+    expect(await wadah()).toEqual({ saldo: 800_000, tabungan: 0, investasi: 0 });
   });
 
   it("AC-17: gaji terlambat -> periode tetap terbuka dan laporan menyebut hari", async () => {
@@ -187,7 +187,7 @@ describe("gaji (AC-09, AC-10, AC-16, AC-17)", () => {
     await kirim("gaji 1.8jt tgl 30/11", "2026-12-02");
     // pengeluaran tgl 2/12 masuk periode 2; periode 1 tertutup tanpa pengeluaran
     expect(await kirim("sisa jajan", "2026-12-02")).toContain("terpakai Rp10.000");
-    expect((await wadah()).saldo).toBe(300_000 + 1_300_000);
+    expect((await wadah()).saldo).toBe(2_600_000);
   });
 });
 
@@ -199,25 +199,25 @@ describe("bonus (AC-11)", () => {
     expect(r).toContain("Saldo +Rp75.001");
     expect(r).toContain("+Rp75.000");
     expect(await kirim("sisa jajan", "2026-11-05")).toContain("jatah efektif Rp225.000");
-    expect((await wadah()).saldo).toBe(300_001 + 75_000);
+    expect((await wadah()).saldo).toBe(875_001);
   });
 
   it("tambahan jatah Jajan yang tidak terpakai masuk Saldo saat periode ditutup", async () => {
     await kirim("bonus 200rb", "2026-11-05");
     await kirim("gaji masuk 1.8 juta", "2026-11-30");
-    // Saldo: 300rb + 100rb(bonus) + sisa (1.200.000 + 100.000 tambahan + 100.000 DD)
-    expect((await wadah()).saldo).toBe(300_000 + 100_000 + 1_400_000);
+    // Saldo: 800rb + 100rb(bonus) + sisa (1.200.000 + 100.000 tambahan + 100.000 DD) + selisih jatah 500rb
+    expect((await wadah()).saldo).toBe(800_000 + 100_000 + 1_400_000 + 500_000);
   });
 
   it("bonus ke tabungan tidak dibagi (FR-41)", async () => {
     await kirim("bonus 200rb ke tabungan", "2026-11-05");
-    expect(await wadah()).toEqual({ saldo: 300_000, tabungan: 600_000, investasi: 100_000 });
+    expect(await wadah()).toEqual({ saldo: 800_000, tabungan: 200_000, investasi: 0 });
   });
 
   it("hapus terakhir pada bonus membatalkan semua bagiannya", async () => {
     await kirim("bonus 200rb", "2026-11-05");
     await kirim("hapus terakhir", "2026-11-05");
-    expect((await wadah()).saldo).toBe(300_000);
+    expect((await wadah()).saldo).toBe(800_000);
     expect(await kirim("sisa jajan", "2026-11-05")).toContain("jatah efektif Rp150.000");
   });
 
@@ -349,20 +349,22 @@ describe("transaksi mundur (AC-15) dan koreksi", () => {
 describe("wadah (AC-20, AC-21)", () => {
   beforeEach(mulaiPeriode1);
 
-  it("AC-20: tarik tabungan memindahkan ke Saldo", async () => {
+  it("AC-20: tabungan diisi manual lalu tarik tabungan memindahkan ke Saldo", async () => {
+    await kirim("pindah 400rb dari saldo ke tabungan", "2026-11-02");
     await kirim("tarik tabungan 200rb", "2026-11-02");
-    expect(await wadah()).toEqual({ saldo: 500_000, tabungan: 200_000, investasi: 100_000 });
+    expect(await wadah()).toEqual({ saldo: 600_000, tabungan: 200_000, investasi: 0 });
   });
 
   it("AC-21: pindah melebihi isi wadah asal ditolak dengan menyebut isinya", async () => {
+    await kirim("pindah 100rb dari saldo ke investasi", "2026-11-02");
     const r = await kirim("pindah 500rb dari investasi ke saldo", "2026-11-02");
     expect(r).toContain("isi investasi hanya Rp100.000");
-    expect(await wadah()).toEqual({ saldo: 300_000, tabungan: 400_000, investasi: 100_000 });
+    expect(await wadah()).toEqual({ saldo: 700_000, tabungan: 0, investasi: 100_000 });
   });
 
   it("pindah dari saldo boleh membuat Saldo minus", async () => {
-    await kirim("pindah 400rb dari saldo ke tabungan", "2026-11-02");
-    expect(await wadah()).toEqual({ saldo: -100_000, tabungan: 800_000, investasi: 100_000 });
+    await kirim("pindah 900rb dari saldo ke tabungan", "2026-11-02");
+    expect(await wadah()).toEqual({ saldo: -100_000, tabungan: 900_000, investasi: 0 });
   });
 });
 
@@ -382,7 +384,7 @@ describe("rencana (AC-22, FR-50 sampai FR-54)", () => {
     const r = await kirim("set makan 400rb sekarang", "2026-11-02");
     expect(r).toContain("Berlaku juga di periode berjalan");
     expect(await kirim("sisa makan", "2026-11-02")).toContain("jatah efektif Rp400.000");
-    expect((await wadah()).saldo).toBe(250_000);
+    expect((await wadah()).saldo).toBe(750_000);
   });
 
   it("versi rencana lama tetap tersimpan (FR-54)", async () => {
@@ -517,7 +519,9 @@ describe("laporan, ekspor, bantuan (AC-23)", () => {
     expect(r).toContain("Operasional Harian: terpakai Rp0 dari Rp700.000");
     expect(r).toContain("- Jajan / Kopi / Self-Reward: Rp25.000 dari Rp150.000 (sisa Rp125.000)");
     expect(r).toContain("Belum dipetakan: Rp15.000");
-    expect(r).toContain("Tabungan: Rp400.000");
+    expect(r).toContain("Saldo: Rp800.000");
+    expect(r).toContain("Tabungan: Rp0");
+    expect(r).toContain("Investasi: Rp0");
   });
 
   it("laporan periode menampilkan periode tertutup terakhir", async () => {

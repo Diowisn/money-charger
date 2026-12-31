@@ -190,9 +190,10 @@ describe("PgRepo di Postgres sungguhan", () => {
     await kirim("gaji masuk 1.8 juta", "2026-11-30");
     const w = hitungWadah(await repo.load());
     // setup saldo 300rb kini benar-benar tersimpan (dulu setConfig ON CONFLICT DO NOTHING).
-    // sisa periode 1 = 1.200.000 - 25.000 - 40.000 + DD 100.000 = 1.235.000 ; Saldo = 275.000 + 1.235.000 = 1.510.000
-    // set makan 400rb membuat total rencana 1.850.000, jadi gaji 1.800.000 kurang 50.000 -> Saldo -50.000 (AC-10)
-    expect(w).toEqual({ saldo: 1_460_000, tabungan: 800_000, investasi: 200_000 });
+    // sisa periode 1 = (1.200.000 - 25.000) + DD sisa 60.000 = 1.235.000
+    // plan periode 2: set makan 400rb -> jatah belanja 1.350.000, tab/inv 500.000 tidak dipotong otomatis
+    // gaji 1.800.000 - jatah 1.350.000 = 450.000 ke Saldo; saldo = 775.000 + 1.235.000 + 450.000 = 2.460.000
+    expect(w).toEqual({ saldo: 2_460_000, tabungan: 0, investasi: 0 });
     expect(await tanganiPesan(repo, { ai: null }, { id: "x", from: "62999", type: "text", text: "saldo", timestampMs: at("2026-11-30") })).toBeNull();
   });
 

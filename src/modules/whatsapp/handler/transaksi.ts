@@ -173,6 +173,9 @@ export async function gaji(s: SesiApi, nominal: number, tanggal: string, lewatiC
   const R = totalPlan(plan);
   const tab = nominalItem(plan, "tabungan");
   const inv = nominalItem(plan, "investasi");
+  const jatah = plan.items
+    .filter((i) => i.tipe === "sub_pos" || i.tipe === "dd")
+    .reduce((s, i) => s + i.nominal, 0);
 
   const gid = await s.r.insertTx(
     buatTx({
@@ -183,10 +186,8 @@ export async function gaji(s: SesiApi, nominal: number, tanggal: string, lewatiC
       waMessageId: s.msg.id,
     }),
   );
-  if (tab > 0) await s.r.insertTx(buatTx({ tipe: "alokasi_gaji", nominal: tab, wadahTujuan: "tabungan", tanggal, indukId: gid }));
-  if (inv > 0) await s.r.insertTx(buatTx({ tipe: "alokasi_gaji", nominal: inv, wadahTujuan: "investasi", tanggal, indukId: gid }));
-  if (nominal !== R) {
-    const d = nominal - R;
+  if (nominal !== jatah) {
+    const d = nominal - jatah;
     await s.r.insertTx(
       buatTx({
         tipe: "selisih_gaji",
@@ -209,10 +210,14 @@ export async function gaji(s: SesiApi, nominal: number, tanggal: string, lewatiC
   const baris: string[] = [`Gaji ${rp(nominal)} dicatat (tgl ${tglPendek(tanggal)}).`];
   if (tertutup) baris.push(`Periode lama ditutup. Sisa masuk Saldo: ${rp(tertutup.sisaTotal)}.`);
   else baris.push("Periode awal ditutup (tanpa sisa jatah).");
-  baris.push(`Tabungan +${rp(tab)} (total ${rp(w.tabungan)}). Investasi +${rp(inv)} (total ${rp(w.investasi)}).`);
+  if (tab > 0 || inv > 0) {
+    baris.push(
+      `Tabungan & Investasi tidak dipotong otomatis (target ${rp(tab)} / ${rp(inv)}); dananya masuk Saldo. Pindahkan manual dengan "pindah <nominal> dari saldo ke tabungan" atau "ke investasi".`,
+    );
+  }
   if (nominal !== R) {
     baris.push(
-      `Peringatan: gaji ${rp(nominal)} berbeda dari rencana ${rp(R)} (selisih ${selisihBertanda(nominal - R)}). Selisih ${nominal > R ? "masuk ke" : "diambil dari"} Saldo. Rencana tidak diubah otomatis; sesuaikan dengan "set" bila perlu.`,
+      `Peringatan: gaji ${rp(nominal)} berbeda dari rencana ${rp(R)} (selisih ${selisihBertanda(nominal - R)}). Rencana tidak diubah otomatis; sesuaikan dengan "set" bila perlu.`,
     );
   }
   const jatahGrup = state.groups

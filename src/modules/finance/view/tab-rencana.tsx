@@ -99,8 +99,8 @@ export function Rencana({ data, kirim, sibuk }: { data: DashboardData; kirim: Ki
           ))}
         </div>
         <p className="muted kecil">
-          Tabungan dan Investasi hanya bisa diubah mulai periode berikutnya. Untuk memindahkan sekarang, pakai tab
-          Transaksi.
+          Tabungan dan Investasi di sini adalah target rencana, bukan potongan otomatis. Dananya tetap di Saldo;
+          pindahkan manual lewat tab Transaksi → Pindah. Perubahan angka berlaku mulai periode berikutnya.
         </p>
       </section>
 

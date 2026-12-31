@@ -133,14 +133,14 @@ describe("AI cadangan (AC-12 sebagian, AC-13, AC-14)", () => {
     ai = ok({ intent: "gaji", amount_text: "1,8 juta" });
     const r = await kirim("katanya gajian udah masuk 1,8 juta", "2026-12-05");
     expect(r).toContain('ketik: "gaji masuk 1.8 juta"');
-    expect((await wadah()).tabungan).toBe(400_000);
+    expect((await repo.load()).txs.filter((t) => t.tipe === "gaji")).toHaveLength(1);
   });
 
   it("kalimat berawalan 'gaji' dengan kata lain tidak mencatat gaji", async () => {
     ai = ok({ intent: "gaji", amount_text: "1,8 juta" });
     const r = await kirim("gaji udah masuk 1,8 juta", "2026-12-05");
     expect(r).toContain("Format kurang tepat");
-    expect((await wadah()).tabungan).toBe(400_000);
+    expect((await repo.load()).txs.filter((t) => t.tipe === "gaji")).toHaveLength(1);
   });
 
   it("AI tanpa sub_pos valid -> belum dipetakan dan ditanya setelah ya", async () => {
@@ -191,17 +191,17 @@ describe("AC-26: hitung manual satu periode lengkap", () => {
   it("Saldo, Tabungan, Investasi sama persis dengan hitungan tangan", async () => {
     await kirim("setup 17/10 saldo 300rb tabungan 50rb investasi 0", "2026-10-17");
     await kirim("out 25rb bensin", "2026-10-18"); // awal: Saldo 275.000
-    await kirim("gaji masuk 1.8 juta", "2026-10-31"); // Tab 450.000, Inv 100.000
+    await kirim("gaji masuk 1.8 juta", "2026-10-31"); // tanpa alokasi otomatis; +500.000 ke Saldo
     await kirim("out 100rb makan", "2026-11-02");
     await kirim("out 200rb jajan", "2026-11-03"); // jajan lewat 50.000 -> DD sisa 50.000
     await kirim("bonus 200rb", "2026-11-04"); // Saldo +100.000, jatah Jajan 250.000 -> jajan tidak lewat lagi
     // Jajan efektif 250.000, terpakai 200.000 -> sisa 50.000, lewat 0, DD sisa 100.000
-    await kirim("tarik tabungan 50rb", "2026-11-10"); // Tab 400.000, Saldo +50.000
+    await kirim("tarik tabungan 50rb", "2026-11-10"); // Tab 0, Saldo +50.000
     await kirim("gaji masuk 1.8 juta", "2026-11-30");
     // Sisa sub-pos = (1.200.000 + 100.000 tambahan) - 300.000 terpakai = 1.000.000; DD sisa = 100.000
-    // Saldo = 275.000 + 100.000 (bonus) + 50.000 (tarik) + 1.100.000 = 1.525.000
-    // Tabungan = 50.000 + 400.000 - 50.000 + 400.000 = 800.000 ; Investasi = 200.000
-    expect(await wadah()).toEqual({ saldo: 1_525_000, tabungan: 800_000, investasi: 200_000 });
+    // Saldo = 275.000 + 500.000 + 100.000 (bonus) + 50.000 (tarik) + 1.100.000 + 500.000 = 2.525.000
+    // Tabungan = 50.000 - 50.000 = 0 ; Investasi = 0 (tidak ada potongan otomatis)
+    expect(await wadah()).toEqual({ saldo: 2_525_000, tabungan: 0, investasi: 0 });
   });
 });
 

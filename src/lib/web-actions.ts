@@ -7,7 +7,6 @@ import {
   periodes,
   planAktifAtauKosong,
   planById,
-  totalPlan,
 } from "./engine";
 import { hitungPinjaman } from "./loans";
 import { diffDays } from "./parse/date";
@@ -296,9 +295,7 @@ export async function tambahTransaksi(
       }
 
       const plan = planAktifAtauKosong(state);
-      const R = totalPlan(plan);
-      const tab = nominalItem(plan, "tabungan");
-      const inv = nominalItem(plan, "investasi");
+      const jatah = tarifJatah(plan);
       const accountId = akunSah(state, input.accountId);
       const gid = await tx.insertTx(
         buatTx({
@@ -312,14 +309,8 @@ export async function tambahTransaksi(
           detail: input.detail ?? null,
         }),
       );
-      if (tab > 0) {
-        await tx.insertTx(buatTx({ tipe: "alokasi_gaji", nominal: tab, wadahTujuan: "tabungan", tanggal, indukId: gid }));
-      }
-      if (inv > 0) {
-        await tx.insertTx(buatTx({ tipe: "alokasi_gaji", nominal: inv, wadahTujuan: "investasi", tanggal, indukId: gid }));
-      }
-      if (nominal !== R) {
-        const d = nominal - R;
+      if (nominal !== jatah) {
+        const d = nominal - jatah;
         await tx.insertTx(
           buatTx({
             tipe: "selisih_gaji",

@@ -129,13 +129,18 @@ describe("dashboard", () => {
 });
 
 describe("transaksi web", () => {
-  it("mencatat gaji beserta alokasi dan selisih", async () => {
+  it("mencatat gaji tanpa alokasi otomatis dan selisih ke Saldo", async () => {
     const repo = await repoDenganGaji();
     const state = await repo.load();
     expect(periodes(state)).toHaveLength(1);
-    expect(state.txs.filter((t) => t.tipe === "alokasi_gaji")).toHaveLength(2);
-    expect(state.txs.filter((t) => t.tipe === "selisih_gaji")).toHaveLength(1);
-    expect(bangunDashboard(state, HARI).periode.aktif).toBe(true);
+    expect(state.txs.filter((t) => t.tipe === "alokasi_gaji")).toHaveLength(0);
+    const selisih = state.txs.filter((t) => t.tipe === "selisih_gaji");
+    expect(selisih).toHaveLength(1);
+    expect(selisih[0]).toMatchObject({ nominal: 600_000, wadahTujuan: "saldo" });
+    const d = bangunDashboard(state, HARI);
+    expect(d.periode.aktif).toBe(true);
+    expect(d.ringkasan.tabungan).toBe(0);
+    expect(d.ringkasan.investasi).toBe(0);
   });
 
   it("menolak gaji terlalu dekat, tetapi bisa dipaksa", async () => {
@@ -168,9 +173,18 @@ describe("transaksi web", () => {
       tipe: "pindah",
       nominal: 100_000,
       tanggal: HARI,
-      wadahAsal: "tabungan",
-      wadahTujuan: "saldo",
+      wadahAsal: "saldo",
+      wadahTujuan: "tabungan",
     });
+    await expect(
+      tambahTransaksi(repo, HARI, {
+        tipe: "pindah",
+        nominal: 200_000,
+        tanggal: HARI,
+        wadahAsal: "tabungan",
+        wadahTujuan: "saldo",
+      }),
+    ).rejects.toBeInstanceOf(AksiError);
     await expect(
       tambahTransaksi(repo, HARI, {
         tipe: "tarik",
