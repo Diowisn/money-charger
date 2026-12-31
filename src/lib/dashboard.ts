@@ -278,6 +278,8 @@ export interface DashboardData {
     sisaUang: number;
     rasio: number;
     saldo: number;
+    /** Saldo + sisa jatah belanja periode berjalan: uang yang benar-benar bisa dipakai sekarang */
+    uangTersedia: number;
     tabungan: number;
     investasi: number;
     dd: number;
@@ -640,7 +642,11 @@ export function bangunDashboard(state: State, hariIni: string): DashboardData {
   const dompetAkun = hitungAkun(state);
 
   const tren = hitungTrenPengeluaran(state, hariIni);
-  const sisaAman = hitungSisaAman(Math.max(0, totalRencana - terpakai), wadah.saldo, hariIni, perAktif?.start ?? null, perAktif?.end ?? null, tren);
+  // Jatah belanja periode berjalan (sub-pos + DD) belum masuk Saldo sampai periode ditutup,
+  // tetapi sudah bisa dipakai. Tabungan dan investasi tidak ikut karena bukan untuk dibelanjakan.
+  const sisaJatahBerjalan = perBerjalan ? perBerjalan.sisaTotal : 0;
+  const uangTersedia = Math.max(0, wadah.saldo + sisaJatahBerjalan);
+  const sisaAman = hitungSisaAman(uangTersedia, uangTersedia, hariIni, perAktif?.start ?? null, perAktif?.end ?? null, tren);
   const goals: GoalView[] = state.goals
     .filter((g) => g.status !== "batal")
     .map((g) => {
@@ -706,6 +712,7 @@ export function bangunDashboard(state: State, hariIni: string): DashboardData {
       sisaUang: Math.max(0, totalRencana - terpakai),
       rasio: totalRencana ? Math.min(1, terpakai / totalRencana) : 0,
       saldo: wadah.saldo,
+      uangTersedia,
       tabungan: wadah.tabungan,
       investasi: wadah.investasi,
       dd,

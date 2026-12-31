@@ -130,8 +130,9 @@ export function Ringkasan({
         <p className="dh-nama">{nama || "Money-Charger"}</p>
         <div className="dh-hero-bawah">
           <div>
-            <p className="dh-label">Saldo</p>
-            <p className="dh-saldo">{rp(r.saldo)}</p>
+            <p className="dh-label">Uang tersedia</p>
+            <p className="dh-saldo">{rp(r.uangTersedia)}</p>
+            <p className="dh-sub">Saldo {rp(r.saldo)} + sisa jatah periode ini</p>
           </div>
           <div className="dh-mini">
             <div>
@@ -237,7 +238,7 @@ export function Ringkasan({
             <h2>Batas harian</h2>
           </div>
           <div className="dh-limit">
-            <p><b>{rp(limit.perHari)}</b> <span className="dh-sub">dari {rp(r.sisaUang)}</span></p>
+            <p><b>{rp(limit.perHari)}</b> <span className="dh-sub">dari {rp(r.uangTersedia)} untuk {limit.hariTersisa} hari</span></p>
             <b className="dh-persen">{persenLimit}%</b>
           </div>
           <div className="dh-bar"><span style={{ width: `${Math.max(3, persenLimit)}%` }} /></div>

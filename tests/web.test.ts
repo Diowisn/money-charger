@@ -63,6 +63,16 @@ describe("dashboard", () => {
     expect(d.sisaAman!.perHari).toBeGreaterThan(0);
   });
 
+  it("uang tersedia = saldo + sisa jatah belanja, tanpa tabungan dan investasi", async () => {
+    const repo = await repoDenganGaji();
+    const state = await repo.load();
+    const d = bangunDashboard(state, HARI);
+    const r = d.ringkasan;
+    expect(r.uangTersedia).toBe(r.saldo + r.jatahSubPos + r.dd);
+    expect(r.uangTersedia).toBeLessThan(r.saldo + r.totalRencana);
+    expect(d.sisaAman!.perHari).toBeLessThanOrEqual(Math.floor(r.uangTersedia / d.sisaAman!.hariTersisa / 1000) * 1000);
+  });
+
   it("membandingkan pengeluaran kategori dengan bulan sebelumnya", async () => {
     const repo = await repoDenganGaji();
     const pos = (await repo.load()).subPosts[0];
