@@ -1,11 +1,11 @@
 import {
-  aktifPlan,
   bagiBonus,
   hitungPeriode,
   hitungWadah,
   indeksPeriode,
   nominalItem,
   periodes,
+  planAktifAtauKosong,
   totalPlan,
 } from "@/lib/engine";
 import { rp, tglPendek } from "@/lib/format";
@@ -169,13 +169,19 @@ export async function gaji(s: SesiApi, nominal: number, tanggal: string, lewatiC
     }
   }
 
-  const plan = aktifPlan(s.state);
+  const plan = planAktifAtauKosong(s.state);
   const R = totalPlan(plan);
   const tab = nominalItem(plan, "tabungan");
   const inv = nominalItem(plan, "investasi");
 
   const gid = await s.r.insertTx(
-    buatTx({ tipe: "gaji", nominal, tanggal, planVersionId: plan.id, waMessageId: s.msg.id }),
+    buatTx({
+      tipe: "gaji",
+      nominal,
+      tanggal,
+      planVersionId: plan.id > 0 ? plan.id : null,
+      waMessageId: s.msg.id,
+    }),
   );
   if (tab > 0) await s.r.insertTx(buatTx({ tipe: "alokasi_gaji", nominal: tab, wadahTujuan: "tabungan", tanggal, indukId: gid }));
   if (inv > 0) await s.r.insertTx(buatTx({ tipe: "alokasi_gaji", nominal: inv, wadahTujuan: "investasi", tanggal, indukId: gid }));

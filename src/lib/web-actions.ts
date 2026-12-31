@@ -1,10 +1,11 @@
 import {
-  aktifPlan,
+  aktifPlanOpsional,
   bagiBonus,
   hitungAkun,
   hitungWadah,
   nominalItem,
   periodes,
+  planAktifAtauKosong,
   planById,
   totalPlan,
 } from "./engine";
@@ -130,7 +131,8 @@ function tarifJatah(plan: { items: PlanItem[] }): number {
 }
 
 async function versiBaru(r: Repo, state: State, items: PlanItem[]): Promise<number> {
-  await r.setPlanStatus(aktifPlan(state).id, "arsip");
+  const lama = aktifPlanOpsional(state);
+  if (lama) await r.setPlanStatus(lama.id, "arsip");
   return r.createPlanVersion(`Rencana ${state.plans.length + 1}`, "aktif", items);
 }
 
@@ -148,7 +150,7 @@ export async function simpanRencana(
 ): Promise<{ versi: number }> {
   return r.transaction(async (tx) => {
     const state = await tx.load();
-    const plan = aktifPlan(state);
+    const plan = planAktifAtauKosong(state);
     const baru = plan.items.map((i) => ({ ...i }));
 
     const terpakai = new Set<string>();
@@ -166,6 +168,8 @@ export async function simpanRencana(
       if (target) target.nominal = nominal;
       else if (it.tipe === "sub_pos" && it.subPostId !== null) {
         baru.push({ tipe: "sub_pos", subPostId: it.subPostId, nominal });
+      } else if (it.tipe !== "sub_pos") {
+        baru.push({ tipe: it.tipe, subPostId: null, nominal });
       }
     }
 
@@ -291,13 +295,22 @@ export async function tambahTransaksi(
         }
       }
 
-      const plan = aktifPlan(state);
+      const plan = planAktifAtauKosong(state);
       const R = totalPlan(plan);
       const tab = nominalItem(plan, "tabungan");
       const inv = nominalItem(plan, "investasi");
       const accountId = akunSah(state, input.accountId);
       const gid = await tx.insertTx(
-        buatTx({ tipe: "gaji", nominal, accountId, tanggal, planVersionId: plan.id, label, tags, detail: input.detail ?? null }),
+        buatTx({
+          tipe: "gaji",
+          nominal,
+          accountId,
+          tanggal,
+          planVersionId: plan.id > 0 ? plan.id : null,
+          label,
+          tags,
+          detail: input.detail ?? null,
+        }),
       );
       if (tab > 0) {
         await tx.insertTx(buatTx({ tipe: "alokasi_gaji", nominal: tab, wadahTujuan: "tabungan", tanggal, indukId: gid }));
@@ -453,7 +466,7 @@ export async function tambahPos(r: Repo, input: InputPos): Promise<{ id: number 
 }
 
 function aktivPlanItems(state: State): PlanItem[] {
-  return aktifPlan(state).items.map((i) => ({ ...i }));
+  return aktifPlanOpsional(state)?.items.map((i) => ({ ...i })) ?? [];
 }
 
 export async function gantiNamaPos(r: Repo, id: number, namaBaru: string): Promise<void> {

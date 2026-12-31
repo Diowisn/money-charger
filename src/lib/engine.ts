@@ -312,7 +312,7 @@ export function evaluasi(state: State): Evaluasi {
     .map((x) => ({ subPostId: x.subPostId, nama: x.nama, jatah: x.efektif, terpakai: x.terpakai, selisih: x.efektif - x.terpakai }));
 
   const dipakai = tertutup.slice(-3);
-  const plan = aktifPlan(state);
+  const plan = planAktifAtauKosong(state);
   const totalLama = totalJatahSubPos(plan);
   if (!dipakai.length) {
     return { acuan, baris, periodeDipakai: 0, usulan: null, totalLama, totalBaru: totalLama, melebihi: false, tanpaData: false };

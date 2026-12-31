@@ -1,10 +1,11 @@
 import {
-  aktifPlan,
+  aktifPlanOpsional,
   evaluasi,
   hitungPeriode,
   itemUsulan,
   nominalItem,
   periodes,
+  planAktifAtauKosong,
   planById,
   totalPlan,
 } from "@/lib/engine";
@@ -31,7 +32,8 @@ export function resolveSub(s: SesiApi, teks: string): number | null {
 }
 
 export async function versiBaru(s: SesiApi, items: PlanItem[]): Promise<number> {
-  await s.r.setPlanStatus(aktifPlan(s.state).id, "arsip");
+  const lama = aktifPlanOpsional(s.state);
+  if (lama) await s.r.setPlanStatus(lama.id, "arsip");
   return s.r.createPlanVersion(`Rencana ${s.state.plans.length + 1}`, "aktif", items);
 }
 
@@ -53,7 +55,7 @@ export async function setRencana(s: SesiApi, pos: string, nominal: number, sekar
     return `Tabungan dan Investasi hanya bisa berubah mulai periode berikutnya karena sudah dipotong saat gaji masuk. Untuk menambah sekarang, pakai: pindah 100rb dari saldo ke ${tipe}.`;
   }
 
-  const aktif = aktifPlan(s.state);
+  const aktif = planAktifAtauKosong(s.state);
   const lama = nominalItem(aktif, tipe, subId);
   const items = aktif.items.map((i) => ({ ...i }));
   const it = items.find((i) => i.tipe === tipe && i.subPostId === subId);
@@ -134,7 +136,10 @@ export async function kelolaPos(s: SesiApi, c: Extract<Cmd, { k: "pos" }>): Prom
     const id = await s.r.addSubPost(grup.g.id, nama);
     await s.r.addAlias(id, norm(nama));
     await s.muat();
-    const items = [...aktifPlan(s.state).items.map((i) => ({ ...i })), { tipe: "sub_pos" as const, subPostId: id, nominal: c.nominal ?? 0 }];
+    const items = [
+      ...(aktifPlanOpsional(s.state)?.items.map((i) => ({ ...i })) ?? []),
+      { tipe: "sub_pos" as const, subPostId: id, nominal: c.nominal ?? 0 },
+    ];
     await versiBaru(s, items);
     return `Pos ditambahkan: ${nama} (${grup.g.nama}), jatah ${rp(c.nominal ?? 0)}. Berlaku mulai periode berikutnya; untuk periode ini pakai "geser" bila perlu. ${ketTotalRencana(s, items.reduce((n, i) => n + i.nominal, 0))}`;
   }
@@ -159,7 +164,9 @@ export async function kelolaPos(s: SesiApi, c: Extract<Cmd, { k: "pos" }>): Prom
     if (id === state.config.bonusSubPostId) return "Pos ini dipakai sebagai tujuan bagian bonus, jadi tidak bisa dihapus.";
     const sp = state.subPosts.find((x) => x.id === id)!;
     await s.r.deactivateSubPost(id);
-    const items = aktifPlan(state).items.filter((i) => !(i.tipe === "sub_pos" && i.subPostId === id)).map((i) => ({ ...i }));
+    const items = (aktifPlanOpsional(state)?.items ?? [])
+      .filter((i) => !(i.tipe === "sub_pos" && i.subPostId === id))
+      .map((i) => ({ ...i }));
     await versiBaru(s, items);
     return `Pos "${sp.nama}" dinonaktifkan (transaksi lama tetap tersimpan). Jatahnya hilang mulai periode berikutnya; periode ini tetap berjalan. ${ketTotalRencana(s, items.reduce((n, i) => n + i.nominal, 0))}`;
   }
@@ -188,7 +195,7 @@ export async function buatUsulan(s: SesiApi): Promise<string[]> {
     return ["Usulan: tidak ada perubahan, jatah sekarang sudah sesuai rata-rata pemakaian."];
   }
   const n = s.state.plans.filter((p) => p.nama.startsWith("Usulan")).length + 1;
-  await s.r.createPlanVersion(`Usulan ${n}`, "usulan", itemUsulan(aktifPlan(s.state), ev.usulan));
+  await s.r.createPlanVersion(`Usulan ${n}`, "usulan", itemUsulan(planAktifAtauKosong(s.state), ev.usulan));
   return teksUsulan(ev);
 }
 
@@ -214,7 +221,8 @@ export async function usulan(s: SesiApi, aksi: "setuju" | "tolak"): Promise<stri
     await s.r.setPlanStatus(u.id, "arsip");
     return "Usulan dibuang. Rencana tidak berubah.";
   }
-  await s.r.setPlanStatus(aktifPlan(s.state).id, "arsip");
+  const aktif = aktifPlanOpsional(s.state);
+  if (aktif) await s.r.setPlanStatus(aktif.id, "arsip");
   await s.r.setPlanStatus(u.id, "aktif");
   const R = totalPlan(u);
   return `Usulan dipakai mulai periode berikutnya. ${ketTotalRencana(s, R)}`;
