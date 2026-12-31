@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bangunDashboard, deteksiLangganan, hitungSkorKesehatan, kebutuhanTarget, proyeksiPengeluaranBulan } from "../src/lib/dashboard";
-import { aktifPlan, periodes, totalPlan } from "../src/lib/engine";
+import { aktifPlan, hitungWadah, periodes, totalPlan } from "../src/lib/engine";
 import { MemRepo } from "../src/lib/mem-repo";
 import {
   AksiError,
@@ -223,6 +223,22 @@ describe("rencana dan pos web", () => {
     expect(after.plans.find((p) => p.id === plan.id)!.status).toBe("arsip");
     expect(baru.items.find((i) => i.subPostId === pos.id)!.nominal).toBe(target.nominal);
     expect(after.txs.some((t) => t.tipe === "selisih_gaji" && t.nominal === 50_000 && t.wadahAsal === "saldo")).toBe(true);
+  });
+
+  it("mengubah target tabungan/investasi bisa langsung sekarang tanpa memotong saldo", async () => {
+    const repo = await repoDenganGaji();
+    const state = await repo.load();
+    const plan = aktifPlan(state);
+    const items = plan.items.map((i) => ({ ...i }));
+    items.find((i) => i.tipe === "tabungan")!.nominal = 0;
+    items.find((i) => i.tipe === "investasi")!.nominal = 0;
+    const sebelum = hitungWadah(state);
+
+    await simpanRencana(repo, HARI, items, true);
+    const after = await repo.load();
+    expect(aktifPlan(after).items.find((i) => i.tipe === "tabungan")!.nominal).toBe(0);
+    expect(aktifPlan(after).items.find((i) => i.tipe === "investasi")!.nominal).toBe(0);
+    expect(hitungWadah(after)).toEqual(sebelum);
   });
 
   it("menambah, mengganti nama, memberi alias, dan menonaktifkan pos", async () => {

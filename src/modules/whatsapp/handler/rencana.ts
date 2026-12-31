@@ -51,10 +51,6 @@ export async function setRencana(s: SesiApi, pos: string, nominal: number, sekar
     tipe = "sub_pos";
     label = s.state.subPosts.find((s) => s.id === subId)!.nama;
   }
-  if (sekarang && (tipe === "tabungan" || tipe === "investasi")) {
-    return `Tabungan dan Investasi hanya bisa berubah mulai periode berikutnya karena sudah dipotong saat gaji masuk. Untuk menambah sekarang, pakai: pindah 100rb dari saldo ke ${tipe}.`;
-  }
-
   const aktif = planAktifAtauKosong(s.state);
   const lama = nominalItem(aktif, tipe, subId);
   const items = aktif.items.map((i) => ({ ...i }));

@@ -3,7 +3,6 @@ import {
   bagiBonus,
   hitungAkun,
   hitungWadah,
-  nominalItem,
   periodes,
   planAktifAtauKosong,
   planById,
@@ -173,16 +172,6 @@ export async function simpanRencana(
     }
 
     const ps = periodes(state);
-    if (sekarang && ps.length) {
-      for (const tipe of ["tabungan", "investasi"] as const) {
-        if (nominalItem({ ...plan, items: baru }, tipe) !== nominalItem(plan, tipe)) {
-          throw new AksiError(
-            `Tabungan dan Investasi hanya bisa diubah mulai periode berikutnya. Untuk memindahkan dana sekarang, gunakan menu transaksi "pindah".`,
-          );
-        }
-      }
-    }
-
     const idBaru = await versiBaru(tx, state, baru);
     if (sekarang && ps.length) {
       const cur = ps[ps.length - 1];
