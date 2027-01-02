@@ -224,7 +224,7 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
       }
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; data?: HasilScan };
       if (!res.ok || !j.ok || !j.data) throw new Error(j.error ?? "Gagal membaca struk.");
-      setEditScan(false);
+      setEditScan(true);
       setHasilScan(j.data);
     } catch (error) {
       setPesan({ jenis: "error", teks: error instanceof Error ? error.message : "Gagal membaca struk." });
