@@ -56,7 +56,7 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
 
   useEffect(() => {
     if (!pesan) return;
-    const timer = setTimeout(() => setPesan(null), 4000);
+    const timer = setTimeout(() => setPesan(null), 120_000);
     return () => clearTimeout(timer);
   }, [pesan]);
 
@@ -295,18 +295,18 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
 
       <div className="app-main">
         {pesan ? (
-          <div className={`toast ${pesan.jenis}`} role={pesan.jenis === "error" ? "alert" : "status"}>
-            <span className="toast-ikon" aria-hidden="true">
-              {pesan.jenis === "ok" ? "✓" : "!"}
-            </span>
-            <span className="toast-konten">
-              <strong className="toast-judul">{pesan.jenis === "ok" ? "Berhasil" : "Perlu diperiksa"}</strong>
-              <span className="toast-teks">{pesan.teks}</span>
-            </span>
-            <button type="button" onClick={() => setPesan(null)} aria-label="Tutup">
-              ×
-            </button>
-          </div>
+          <>
+            <div className="toast-backdrop" aria-hidden="true" />
+            <div className={`toast ${pesan.jenis}`} role={pesan.jenis === "error" ? "alert" : "status"}>
+              <span className="toast-ikon" aria-hidden="true">
+                {pesan.jenis === "ok" ? "✓" : "!"}
+              </span>
+              <span className="toast-konten">
+                <strong className="toast-judul">{pesan.jenis === "ok" ? "Berhasil" : "Perlu diperiksa"}</strong>
+                <span className="toast-teks">{pesan.teks}</span>
+              </span>
+            </div>
+          </>
         ) : null}
 
         {hasilScan ? (
