@@ -33,13 +33,13 @@ export function ScanDialog({
           </div>
           <span className="scan-konfirmasi">Belum disimpan</span>
         </div>
-        <p className="scan-konfirmasi-teks">Kolom yang terbaca terisi otomatis; kolom kosong tidak terlihat di struk. Periksa sebelum Simpan.</p>
+        <p className="scan-konfirmasi-teks">Periksa data struk sebelum mencatat transaksi.</p>
         <div className="scan-preview">
           <p className="scan-preview-label"><span aria-hidden="true" /> Preview</p>
           {editScan ? (
             <div className="scan-form">
               <label>Toko
-                <input type="text" maxLength={80} value={hasilScan.toko ?? hasilScan.label ?? ""} onChange={(event) => setHasilScan({ ...hasilScan, toko: event.target.value || null, label: event.target.value || null })} />
+                <input type="text" maxLength={80} value={hasilScan.toko ?? ""} onChange={(event) => setHasilScan({ ...hasilScan, toko: event.target.value || null })} />
               </label>
               <label>Alamat
                 <input type="text" maxLength={120} value={hasilScan.alamat ?? ""} onChange={(event) => setHasilScan({ ...hasilScan, alamat: event.target.value || null })} />
@@ -91,9 +91,6 @@ export function ScanDialog({
                 {data.posSemua.filter((pos) => pos.aktif).map((pos) => <option key={pos.id} value={pos.nama}>{pos.nama}</option>)}
               </select>
             </label>
-            <label>Kategori pada struk
-              <input type="text" maxLength={60} value={hasilScan.kategori ?? ""} onChange={(event) => setHasilScan({ ...hasilScan, kategori: event.target.value || null })} />
-            </label>
           </div>
         ) : (
           <dl className="daftar-info">
@@ -101,8 +98,7 @@ export function ScanDialog({
             <BarisInfo label="Pajak" nilai={rpOpsional(hasilScan.pajak)} />
             <BarisInfo label="Dibayar" nilai={rpOpsional(hasilScan.dibayar)} />
             <BarisInfo label="Kembalian" nilai={rpOpsional(hasilScan.kembalian)} />
-            <BarisInfo label="Pos aplikasi" nilai={hasilScan.subPos} />
-            <BarisInfo label="Kategori pada struk" nilai={hasilScan.kategori} />
+            <BarisInfo label="Kategori" nilai={hasilScan.subPos ?? hasilScan.kategori} />
           </dl>
         )}
 

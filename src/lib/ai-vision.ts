@@ -128,14 +128,14 @@ const SISTEM_STRUK = `Kamu membaca foto struk belanja atau tangkapan layar trans
 Balas HANYA dengan satu objek JSON berisi kunci:
 - "intent": "out" bila ini jelas pengeluaran/pembayaran, atau "tidak_jelas" bila gambar tidak bisa dibaca atau bukan struk/transaksi
 - "amount_text": nominal TOTAL akhir yang dibayar PERSIS seperti tertulis di gambar, termasuk pajak/biaya admin/biaya transfer bila ada. Bila ada baris "Total", pakai angka itu. Jangan dihitung ulang.
-- "sub_pos": salah satu nama dari daftar yang diberikan PERSIS, atau null bila tidak yakin
-- "tanggal_text": tanggal transaksi persis seperti tertulis di gambar (mis. "20/10/2026"), atau null bila tidak terlihat
-- "toko": nama toko/merchant, atau null
-- "alamat": alamat toko, atau null
-- "kontak": nomor telepon toko, atau null
-- "konsumen": nama konsumen/pelanggan, atau null
-- "kasir": nama kasir, atau null
-- "kategori": kategori transaksi bila tertulis di struk, atau null
+- "sub_pos": pilih nama dari daftar yang diberikan PERSIS berdasarkan barang yang dibeli dan kebiasaan merchant; pilih yang paling masuk akal bila tidak ada kecocokan pasti, null hanya bila gambar tidak memberi petunjuk cukup
+- "tanggal_text": tanggal transaksi persis seperti tertulis di gambar (mis. "20/10/2026"), atau null bila tidak terlihat; jangan menebak tanggal
+- "toko": nama toko/merchant; gunakan nama yang terlihat atau logo yang dapat dikenali, null bila tidak dapat dikenali
+- "alamat": alamat toko persis bila terlihat, selain itu null
+- "kontak": nomor telepon toko persis bila terlihat, selain itu null
+- "konsumen": nama konsumen/pelanggan persis bila terlihat, selain itu null
+- "kasir": nama kasir persis bila terlihat, selain itu null
+- "kategori": ringkasan kategori barang yang dibeli berdasarkan nama barang bila kategori tidak tertulis, atau null bila barang tidak dapat dikenali
 - "pajak_text": nominal pajak/PPN persis seperti tertulis, atau null
 - "dibayar_text": nominal uang dibayar persis seperti tertulis, atau null
 - "kembalian_text": nominal kembalian persis seperti tertulis, atau null

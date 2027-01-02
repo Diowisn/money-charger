@@ -224,7 +224,7 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
       }
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; data?: HasilScan };
       if (!res.ok || !j.ok || !j.data) throw new Error(j.error ?? "Gagal membaca struk.");
-      setEditScan(true);
+      setEditScan(false);
       setHasilScan(j.data);
     } catch (error) {
       setPesan({ jenis: "error", teks: error instanceof Error ? error.message : "Gagal membaca struk." });
@@ -299,7 +299,10 @@ export default function Dashboard({ awal, emailSetupSiap = false }: { awal: Dash
             <span className="toast-ikon" aria-hidden="true">
               {pesan.jenis === "ok" ? "✓" : "!"}
             </span>
-            <span className="toast-teks">{pesan.teks}</span>
+            <span className="toast-konten">
+              <strong className="toast-judul">{pesan.jenis === "ok" ? "Berhasil" : "Perlu diperiksa"}</strong>
+              <span className="toast-teks">{pesan.teks}</span>
+            </span>
             <button type="button" onClick={() => setPesan(null)} aria-label="Tutup">
               ×
             </button>
