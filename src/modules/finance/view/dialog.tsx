@@ -33,7 +33,7 @@ export function ScanDialog({
           </div>
           <span className="scan-konfirmasi">Belum disimpan</span>
         </div>
-        <p className="scan-konfirmasi-teks">Periksa data struk sebelum mencatat transaksi.</p>
+        <p className="scan-konfirmasi-teks">AI mengisi data yang terbaca dan menyarankan POS dari barang di struk. Cek hasilnya; pilih Edit untuk mengubah sebelum Simpan.</p>
         <div className="scan-preview">
           <p className="scan-preview-label"><span aria-hidden="true" /> Preview</p>
           {editScan ? (
@@ -87,7 +87,7 @@ export function ScanDialog({
             </label>
             <label>Kategori
               <select value={hasilScan.subPos ?? ""} onChange={(event) => setHasilScan({ ...hasilScan, subPos: event.target.value || null })}>
-                <option value="">Belum dipetakan</option>
+                <option value="">Belum ada saran POS</option>
                 {data.posSemua.filter((pos) => pos.aktif).map((pos) => <option key={pos.id} value={pos.nama}>{pos.nama}</option>)}
               </select>
             </label>
@@ -98,7 +98,8 @@ export function ScanDialog({
             <BarisInfo label="Pajak" nilai={rpOpsional(hasilScan.pajak)} />
             <BarisInfo label="Dibayar" nilai={rpOpsional(hasilScan.dibayar)} />
             <BarisInfo label="Kembalian" nilai={rpOpsional(hasilScan.kembalian)} />
-            <BarisInfo label="Kategori" nilai={hasilScan.subPos ?? hasilScan.kategori} />
+            <BarisInfo label="Saran POS dari AI" nilai={hasilScan.subPos ?? "Belum ada saran — pilih Edit"} />
+            <BarisInfo label="Kategori barang" nilai={hasilScan.kategori} />
           </dl>
         )}
 

@@ -128,7 +128,7 @@ const SISTEM_STRUK = `Kamu membaca foto struk belanja atau tangkapan layar trans
 Balas HANYA dengan satu objek JSON berisi kunci:
 - "intent": "out" bila ini jelas pengeluaran/pembayaran, atau "tidak_jelas" bila gambar tidak bisa dibaca atau bukan struk/transaksi
 - "amount_text": nominal TOTAL akhir yang dibayar PERSIS seperti tertulis di gambar, termasuk pajak/biaya admin/biaya transfer bila ada. Bila ada baris "Total", pakai angka itu. Jangan dihitung ulang.
-- "sub_pos": pilih nama dari daftar yang diberikan PERSIS berdasarkan barang yang dibeli dan kebiasaan merchant; pilih yang paling masuk akal bila tidak ada kecocokan pasti, null hanya bila gambar tidak memberi petunjuk cukup
+- "sub_pos": pilih satu nama dari daftar yang diberikan PERSIS berdasarkan barang yang dibeli, bukan sekadar nama toko. Cocokkan makna barang dengan nama pos. Contoh: makanan, minuman, camilan -> pos Jajan bila tersedia; ongkos -> Transportasi; obat -> Kesehatan. Untuk struk campuran pilih pos yang paling sesuai dengan barang utama/nilai belanja terbesar. Jangan buat nama pos baru. Pilih tebakan paling masuk akal, null hanya bila barang dan merchant sama-sama tidak memberi petunjuk.
 - "tanggal_text": tanggal transaksi persis seperti tertulis di gambar (mis. "20/10/2026"), atau null bila tidak terlihat; jangan menebak tanggal
 - "toko": nama toko/merchant; gunakan nama yang terlihat atau logo yang dapat dikenali, null bila tidak dapat dikenali
 - "alamat": alamat toko persis bila terlihat, selain itu null
